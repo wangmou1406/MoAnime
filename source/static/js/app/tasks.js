@@ -224,6 +224,13 @@ async function refreshTasks(silent) {
   views.taskStats(resp.data.stats || {});
   updateSpeedPanel(resp.data.stats || {}, state.tasks);
   renderTaskList();
+  // 从别的页面切过来时补一次列表入场：这条路径多半命中原地更新、不重建 DOM，
+  // 光靠 views.tasks 里「只给新行播」的逻辑永远轮不到它。必须排在渲染之后，
+  // 否则拿到的是上一帧的旧节点（首次进入时甚至是空列表）。
+  if (state.__taskEnterPending) {
+    state.__taskEnterPending = false;
+    views.playTaskEntrance();
+  }
   const stats = resp.data.stats || {};
   $('#nav-task-count').textContent = (stats.running || 0) + (stats.queued || 0) + (stats.paused || 0);
   console.debug('[AnimeDownloader] 任务刷新', url, '返回', state.tasks.length, '条 | 过滤条件', state.taskFilter,
@@ -242,14 +249,15 @@ function renderTaskList() {
   // 不要再用「给容器加 no-anim 抑制动画」那种做法：那会把入场动画整个取消，
   // 元素就停在 from{opacity:0} 上变成不可见（DOM 里有行、屏幕上却空的）。
   // 正确做法是根本不重建；真要重建时让它正常播一次入场动画。
+  let updated = false;
   try {
-    if (box && views.updateTaskRows(tasks)) return;
+    updated = !!(box && views.updateTaskRows(tasks));
   } catch (err) {
     console.warn('[AnimeDownloader] 原地更新任务行失败，回退整体重建：', err);
   }
 
   try {
-    views.tasks(tasks);
+    if (!updated) views.tasks(tasks);
   } catch (err) {
     console.error('[AnimeDownloader] 渲染任务列表失败', err);
     const failBox = $('#task-list');

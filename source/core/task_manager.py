@@ -67,10 +67,13 @@ class DownloadManager:
                 return
             self._running = True
             # 上次退出时未完成的任务标记为已中断，避免“僵尸运行中”
+            # 上次没下完的任务重新排队。当前传输层（anime-downloader 的
+            # pySmartDL / HTTP）没有跨进程断点，重新排队等于从头下载。
             stale = db.list_tasks(status="running")
             for task in stale:
-                db.update_task(task["id"], {"status": "failed", "error": "程序重启，任务中断",
-                                            "message": "程序重启，任务中断"})
+                db.update_task(task["id"], {"status": "queued", "error": "",
+                                            "speed": 0,
+                                            "message": "程序重启，已重新排队"})
             self._resize_workers()
         logger.info("下载管理器已启动（并发 %d）", self._worker_count)
         resumed = self.resume_pending()
@@ -283,6 +286,42 @@ class DownloadManager:
                 logger.error("任务执行异常 %s: %s", task_id, exc, exc_info=True)
                 control.set(status="failed", error=str(exc), message="任务异常: %s" % exc)
 
+    def _schedule_auto_retry(self, control: "TaskControl") -> None:
+        """任务失败后按设置自动重新排队。
+
+        和引擎里 max_retries 那层不同：那层重试的是「同一次下载里的分片/连接」，
+        这里重排的是整个任务（重新解析地址、重新挑线路），适合源站抖动这类
+        「过一会儿就好了」的故障。次数用 auto_retry_limit，减到 0 就停在失败态。
+        """
+        if control.status != "failed" or control.stop_event.is_set():
+            return
+        if not bool(config.get("auto_retry", True)):
+            return
+        left = int(control.meta.get("auto_retry_left", 0) or 0)
+        if left <= 0:
+            return
+        delay = max(1.0, float(config.get("auto_retry_delay", 8) or 8))
+        task_id = control.id
+        meta = control.meta
+        logger.info("任务失败，%.0f 秒后自动重排队（剩 %d 次）：%s %s",
+                    delay, left, meta.get("anime_name"), meta.get("episode_name"))
+        self._broadcast("toast", {
+            "kind": "warn",
+            "text": "%s %s 失败，%.0f 秒后自动重试（剩 %d 次）" % (
+                meta.get("anime_name") or "", meta.get("episode_name") or "", delay, left),
+        })
+
+        def _fire() -> None:
+            try:
+                if db.get_task(task_id):
+                    self.retry(task_id, auto_retry_left=left - 1)
+            except Exception as exc:  # noqa: BLE001
+                logger.warning("自动重排队失败：%s", exc)
+
+        timer = threading.Timer(delay, _fire)
+        timer.daemon = True
+        timer.start()
+
     def _auto_fallback(self, control: "TaskControl", reason: str) -> bool:
         """解析不出视频地址时，换用其它源重排同一集。
 
@@ -464,6 +503,18 @@ class DownloadManager:
 
         meta["video_url"] = video_url
         db.update_task(control.id, {"url": video_url})
+
+        # 同一集常有好几个档位各自的磁力/直链：先取一份候选清单，
+        # 交给下载引擎测速择优（下载慢多半是挑中的那条种子没人做种）。
+        candidates = []
+        if video_url.lower().startswith("magnet:") and meta.get("source_id"):
+            from sources.manager import source_manager
+            try:
+                candidates = source_manager.resolve_candidates(
+                    meta["source_id"], meta.get("episode_url") or "", meta.get("anime_url") or "",
+                    episode_name)
+            except Exception as exc:  # noqa: BLE001
+                logger.warning("取候选清单失败，直接用当前地址：%s", exc)
         # 取流时可能带回必须的请求头：Referer 与会话 Cookie。
         # 例如 Anime1 的视频 CDN 会校验一个路径绑定的 JWT cookie，
         # 不带它直连一律 403（只改 Referer 无效，实测过）。
@@ -473,7 +524,8 @@ class DownloadManager:
             referer = meta.get("episode_url")
         result = self.engine.download(control, video_url, anime_name, episode_name,
                                       referer=referer,
-                                      headers=resolve_headers or None)
+                                      headers=resolve_headers or None,
+                                      candidates=candidates or None)
 
         if result:
             size = os.path.getsize(result) if os.path.exists(result) else 0
@@ -538,12 +590,11 @@ class DownloadManager:
             return False
         control.resume()
         with self._lock:
-            if not any(item[2] == task_id for item in self._queue) and control.status == "paused":
-                self._counter += 1
-                heapq.heappush(self._queue, (0, self._counter, task_id))
+            # 不重新入队：暂停的任务仍由原来那个 worker 线程持有，
+            # 它阻塞在 wait_if_paused 里，放开事件就会接着跑；
+            # 再入队会让两个 worker 同时下同一集（实测会互抢分片并报 RemoteDisconnected）。
             self._cond.notify_all()
-        db.update_task(task_id, {"status": "queued" if control.status == "queued" else "running",
-                                 "message": "继续下载"})
+        db.update_task(task_id, {"status": "running", "message": "继续下载"})
         return True
 
     def cancel(self, task_id: str) -> bool:
@@ -556,7 +607,7 @@ class DownloadManager:
         db.update_task(task_id, {"status": "canceled", "message": "已取消", "finished_at": now_str()})
         return True
 
-    def retry(self, task_id: str) -> dict:
+    def retry(self, task_id: str, auto_retry_left: Optional[int] = None) -> dict:
         record = db.get_task(task_id)
         if not record:
             raise ValueError("任务不存在")

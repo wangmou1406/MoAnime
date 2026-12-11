@@ -7,8 +7,12 @@
   <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
   <!-- 带 ?v= 版本参数：改了前端就一定拿到新文件，不会被浏览器缓存卡住 -->
   <link rel="stylesheet" href="/static/vendor/bootstrap.min.css?v={{ version }}">
+  <link rel="preload" href="/static/vendor/fonts/Geist.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/static/vendor/fonts/GeistMono.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/static/vendor/bootstrap-icons.css?v={{ version }}">
   <link rel="stylesheet" href="/static/css/app.css?v={{ version }}">
+  <link rel="stylesheet" href="/static/vendor/mo-anim.css?v={{ version }}">
+  <link rel="stylesheet" href="/static/css/motion.css?v={{ version }}">
   <script>
     /* 在样式表之后、页面渲染之前先套用缓存的外观，避免刷新时闪一下亮色 */
     (function () {
@@ -41,8 +45,19 @@
         }
         if (cached.title_color) root.style.setProperty('--app-title-color', cached.title_color);
         /* 自定义配色：空值表示跟随主题，所以只在有值时才设内联变量 */
+        /* 亮/暗各一套的预设（苹果）：先按当前主题换掉缓存里的颜色，
+           否则暗色主题下会先闪一下亮色的灰白底。 */
+        var PALETTE_VARIANTS = {
+          apple: {
+            light: { accent_color: '#0071e3', bg_color: '#f5f5f7', panel_color: '#ffffff', panel_2_color: '#ecedf0' },
+            dark: { accent_color: '#0a84ff', bg_color: '#000000', panel_color: '#1c1c1e', panel_2_color: '#2c2c2e' },
+          },
+        };
+        var variant = (cached.palette && PALETTE_VARIANTS[cached.palette])
+          ? PALETTE_VARIANTS[cached.palette][theme] : null;
+        if (variant) cached = Object.assign({}, cached, variant);
         var colorVars = {
-          accent_color: ['--primary', '--primary-dark'],
+          accent_color: ['--primary'],
           bg_color: ['--bg'],
           panel_color: ['--panel'],
           panel_2_color: ['--panel-2'],
@@ -53,8 +68,13 @@
           colorVars[key].forEach(function (name) { root.style.setProperty(name, v); });
         });
         if (cached.accent_color) {
+          var accentLum = lum(cached.accent_color);
+          var lightAccent = accentLum === null ? theme === 'dark' : accentLum >= 0.42;
+          root.style.setProperty('--primary-dark',
+            'color-mix(in srgb, ' + cached.accent_color + ' 78%, '+ (lightAccent ? '#000000' : '#ffffff') + ')');
           root.style.setProperty('--primary-soft',
             'color-mix(in srgb, ' + cached.accent_color + ' 14%, var(--panel))');
+          root.style.setProperty('--primary-fg', lightAccent ? '#1b0f0a' : '#fffaf7');
         }
         /* 底色一变，文字色必须跟着变，否则深色底配深色字 = 全看不清。
            这里用相对亮度判断底色深浅（和 app.js 的 applyColors 同一套规则）。 */
@@ -74,36 +94,47 @@
         if (bases.length) {
           var onDark = Math.max.apply(null, bases) < 0.35;
           var vars = onDark
-            ? { '--fg': '#e8ecf3', '--fg-dim': '#a5aebd', '--fg-mute': '#6d7686',
-                '--line': '#2b323d', '--line-strong': '#3a4250', '--hover': '#262d38' }
-            : { '--fg': '#1f2430', '--fg-dim': '#5b6474', '--fg-mute': '#98a1b0',
-                '--line': '#e3e8f0', '--line-strong': '#cdd5e1', '--hover': '#eef2f9' };
+            ? { '--fg': '#f7f5f2', '--fg-dim': '#c2beb8', '--fg-mute': '#8d877f',
+                '--line': 'rgba(250,248,245,.09)', '--line-strong': 'rgba(250,248,245,.18)', '--hover': '#232327' }
+            : { '--fg': '#1a1817', '--fg-dim': '#5d5750', '--fg-mute': '#8d867d',
+                '--line': 'rgba(26,23,20,.09)', '--line-strong': 'rgba(26,23,20,.17)', '--hover': '#efebe5' };
           Object.keys(vars).forEach(function (k) { root.style.setProperty(k, vars[k]); });
         }
         /* 动效档位：off 时连首屏动画都不要跑，避免"先动一下再静止" */
         root.dataset.anim = (cached.anim === 'subtle' || cached.anim === 'off')
           ? cached.anim : 'full';
+        /* 动效风格：苹果风格要在首屏就挂上，否则进场会先跑一遍稳健曲线 */
+        root.dataset.motion = cached.motion === 'apple' ? 'apple' : 'steady';
+        /* 液态玻璃：首屏就要是玻璃，否则纯色面板会闪一下再变透明 */
+        root.dataset.glass = (cached.glass === 'soft' || cached.glass === 'strong')
+          ? cached.glass : 'off';
       } catch (e) { /* 缓存损坏就按默认外观走 */ }
     })();
   </script>
 </head>
 <body>
 <div class="app-shell">
-  <!-- ==================== 左侧：标题 + 垂直标签页 + 状态 ==================== -->
   <aside class="sidebar">
     <div class="sidebar-head">
-      <h1 class="page-title">{{ app_name }} {{ app_name_en }}</h1>
+      <span class="brand-mark" aria-hidden="true">
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+          <circle cx="7" cy="7" r="5.5" stroke="currentColor" stroke-width="1.15"/>
+          <path d="M7 1.5a5.5 5.5 0 0 1 0 11z" fill="currentColor"/>
+        </svg>
+      </span>
+      <h1 class="page-title">{{ app_name }} <span class="brand-en">{{ app_name_en }}</span></h1>
     </div>
 
-    <nav class="tabs">
-      <div class="tab active" data-view="search" title="番剧搜索"><i class="bi bi-search"></i><span class="tab-label">番剧搜索</span></div>
-      <div class="tab" data-view="sources" title="动漫源"><i class="bi bi-hdd-stack"></i><span class="tab-label">动漫源</span>
-        <span class="badge badge-soft" id="nav-source-count">0</span></div>
-      <div class="tab" data-view="tasks" title="下载任务"><i class="bi bi-download"></i><span class="tab-label">下载任务</span>
-        <span class="badge badge-soft" id="nav-task-count">0</span></div>
-      <div class="tab" data-view="library" title="番剧库"><i class="bi bi-folder2"></i><span class="tab-label">番剧库</span></div>
-      <div class="tab" data-view="settings" title="设置"><i class="bi bi-sliders2"></i><span class="tab-label">设置</span></div>
-      <div class="tab" data-view="logs" title="系统日志"><i class="bi bi-terminal"></i><span class="tab-label">系统日志</span></div>
+    <nav class="tabs" aria-label="主导航">
+    <div class="tab active" data-view="search" title="番剧搜索"><i class="bi bi-search"></i><span class="tab-label">番剧搜索</span></div>
+    <div class="tab" data-view="sources" title="动漫源"><i class="bi bi-hdd-stack"></i><span class="tab-label">动漫源</span>
+      <span class="badge badge-soft" id="nav-source-count">0</span></div>
+    <div class="tab" data-view="tasks" title="下载任务"><i class="bi bi-download"></i><span class="tab-label">下载任务</span>
+      <span class="badge badge-soft" id="nav-task-count">0</span></div>
+    <div class="tab" data-view="library" title="番剧库"><i class="bi bi-folder2"></i><span class="tab-label">番剧库</span></div>
+    <div class="tab" data-view="music" title="音乐"><i class="bi bi-music-note-beamed"></i><span class="tab-label">音乐</span></div>
+    <div class="tab" data-view="settings" title="设置"><i class="bi bi-sliders2"></i><span class="tab-label">设置</span></div>
+    <div class="tab" data-view="logs" title="系统日志"><i class="bi bi-terminal"></i><span class="tab-label">系统日志</span></div>
     </nav>
 
     <div class="sidebar-foot">
@@ -111,10 +142,10 @@
               title="切换亮色 / 暗色（更多外观设置见「设置 · 外观自定义」）">
         <i class="bi bi-moon-stars"></i></button>
       <div class="ticker" id="ticker">
-        <span class="live" id="tick-live">● STANDBY</span>
+        <span class="live" id="tick-live">STANDBY</span>
         <span>源 <b id="tick-sources">0</b></span>
         <span>任务 <b id="tick-tasks">0</b></span>
-        <span>速度 <b id="tick-speed">--</b></span>
+        <span class="tick-speed-unit">速度 <b id="tick-speed">--</b></span>
         <span id="conn-state">已连接</span>
         <span id="tick-meta">{{ app_name_en }} v{{ version }}</span>
         <span id="tick-front"></span>
@@ -123,9 +154,15 @@
     </div>
   </aside>
 
-  <main class="main">
+<main class="main">
     <!-- ---------------------------------------------------- 检索 -->
     <section class="view active" id="view-search">
+      <div class="view-head">
+        <div>
+          <h2>番剧搜索</h2>
+          <div class="desc">在已启用的动漫源里聚合检索；点开结果即可勾选剧集、批量下载或直接预览。</div>
+        </div>
+      </div>
       <div class="card">
         <div class="card-body">
           <div class="search-bar">
@@ -322,7 +359,7 @@
         <div class="card-head">
           <h3><i class="bi bi-list-check"></i> 任务列表</h3>
           <div class="spacer"></div>
-          <select class="form-select form-select-sm" id="task-filter" style="width:auto">
+          <select class="form-select form-select-sm" id="task-filter" data-select-menu style="width:auto">
             <option value="all">全部状态</option>
             <option value="running,queued,paused">进行中</option>
             <option value="completed">已完成</option>
@@ -363,6 +400,60 @@
           <div class="empty"><i class="bi bi-folder2"></i>暂无已下载内容</div>
         </div>
       </div>
+    </section>
+
+    <!-- ---------------------------------------------------- 音乐 -->
+    <section class="view" id="view-music">
+      <div class="view-head">
+        <div>
+          <h2>音乐下载</h2>
+          <div class="desc">按歌名搜索，能取到直链的直接入队；下载到「下载目录/音乐/歌手/」，并顺手存歌词与封面</div>
+        </div>
+        <div class="ops">
+          <button class="btn btn-outline-light btn-sm" id="btn-music-clear"><i class="bi bi-eraser"></i> 清空已完成</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <h3><i class="bi bi-music-note-beamed"></i> 搜索</h3>
+          <div class="spacer"></div>
+        </div>
+        <div class="card-body">
+          <div class="music-bar">
+            <input class="form-control" id="music-keyword" placeholder="歌名 / 歌手，回车搜索" autocomplete="off">
+            <button class="btn btn-primary" id="btn-music-search"><i class="bi bi-search"></i> 搜索</button>
+          </div>
+          <div class="music-hint" id="music-hint">来源：网易云。只有免费曲目拿得到直链，会员曲会明确写着「不可下载」，不会假装成功。</div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <h3><i class="bi bi-list-ul"></i> 结果</h3>
+          <span class="badge badge-dim" id="music-summary">未搜索</span>
+        </div>
+        <div class="card-body flush" id="music-results">
+          <div class="empty"><i class="bi bi-music-note-list"></i>输入歌名后搜索</div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <h3><i class="bi bi-cloud-arrow-down"></i> 下载</h3>
+          <span class="badge badge-dim" id="music-task-summary"></span>
+        </div>
+        <div class="card-body flush" id="music-task-list">
+          <div class="empty">还没有下载任务</div>
+        </div>
+      </div>
+      <div class="music-now" id="music-now" hidden>
+        <span class="mn-cover" id="music-now-cover"><i class="bi bi-music-note"></i></span>
+        <span class="mn-main">
+          <span class="mn-name" id="music-now-name">未在播放</span>
+          <span class="mn-artist" id="music-now-artist"></span>
+        </span>
+        <button class="btn btn-outline-light btn-sm" id="btn-music-toggle"><i class="bi bi-pause-fill"></i> 暂停</button>
+        <button class="btn btn-ghost btn-sm" id="btn-music-stop"><i class="bi bi-stop-fill"></i> 停止</button>
+      </div>
+      <audio id="music-audio" preload="none"></audio>
     </section>
 
     <!-- ---------------------------------------------------- 设置 -->
@@ -408,7 +499,7 @@
       </div>
     </section>
   </main>
-</div>
+  </div><!-- /.app-shell -->
 
 <!-- ============================ 源编辑弹窗 ============================ -->
 <div class="modal fade" id="modal-source" tabindex="-1">
@@ -1018,7 +1109,10 @@
 <script src="/static/js/views.js?v={{ version }}"></script>
 <!-- 主逻辑按职责拆分（普通脚本，共享全局作用域；顺序 = 依赖顺序） -->
 <script src="/static/js/app/boot.js?v={{ version }}"></script>
-<script src="/static/js/app/appearance.js?v={{ version }}"></script>
+  <script src="/static/js/app/resize.js?v={{ version }}"></script>
+<script src="/static/js/app/music.js?v={{ version }}"></script>
+<script src="/static/js/app/liquidglass.js?v={{ version }}"></script>
+  <script src="/static/js/app/appearance.js?v={{ version }}"></script>
 <script src="/static/js/app/settings.js?v={{ version }}"></script>
 <script src="/static/js/app/sources.js?v={{ version }}"></script>
 <script src="/static/js/app/search.js?v={{ version }}"></script>
@@ -1029,6 +1123,7 @@
 <script src="/static/js/app/organize.js?v={{ version }}"></script>
 <script src="/static/js/app/episodes.js?v={{ version }}"></script>
 <script src="/static/js/app/events.js?v={{ version }}"></script>
+<script src="/static/js/app/select-menu.js?v={{ version }}"></script>
 <script src="/static/js/app/main.js?v={{ version }}"></script>
 </body>
 </html>

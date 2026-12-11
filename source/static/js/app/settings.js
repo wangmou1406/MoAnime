@@ -127,8 +127,7 @@ async function refreshStats() {
   }
   const live = $('#tick-live');
   if (live) {
-    live.textContent = active ? '● DOWNLOADING' : '● STANDBY';
-    live.style.color = active ? 'var(--primary)' : '';
+    live.textContent = active ? 'DOWNLOADING' : 'STANDBY';
     // 呼吸动画只在真的在下载时开，空闲时保持静止
     live.classList.toggle('is-busy', active > 0);
   }
@@ -258,9 +257,12 @@ async function saveSettings() {
   const payload = views.collectSettings();
   if (payload.concurrent_tasks !== undefined && payload.concurrent_tasks < 1) payload.concurrent_tasks = 1;
   // 配色方案：套用预设时把 4 个颜色一起写进去（存的是具体颜色，
-  // 这样以后调整预设也不会改变用户已保存的外观）
-  const preset = (typeof THEME_PALETTES !== 'undefined' ? THEME_PALETTES : [])
-    .find((p) => p.key === payload.palette);
+  // 这样以后调整预设也不会改变用户已保存的外观）。
+  // 有亮/暗两套的预设（苹果）存当前主题那一套，切主题时再由 palette 重算。
+  const paletteTheme = (document.documentElement.dataset.theme === 'dark') ? 'dark' : 'light';
+  const preset = (typeof resolvePalette === 'function')
+    ? resolvePalette(payload.palette, paletteTheme)
+    : (typeof THEME_PALETTES !== 'undefined' ? THEME_PALETTES : []).find((p) => p.key === payload.palette);
   if (preset) {
     payload.accent_color = preset.accent_color || '';
     payload.bg_color = preset.bg_color || '';
@@ -276,11 +278,25 @@ async function saveSettings() {
   await refreshStats();
 }
 
-async function refreshLogs() {
+let logsFetchedAt = 0;
+let logsJob = null;
+
+async function refreshLogs(force) {
+  // 切标签是高频动作：已经拉过就复用，别再为每次点击重新下载并解析 400 条日志。
+  // 真正需要立即刷新（换级别、点刷新）时传 force。
+  if (!force) {
+    if (logsJob) return logsJob;
+    if (Date.now() - logsFetchedAt < 1200) return;
+  }
   const level = $('#log-level').value;
-  const resp = await api(`/api/logs?limit=400&level=${encodeURIComponent(level)}`);
-  if (!resp.ok) return;
-  views.renderLogs(resp.data.logs || []);
+  logsFetchedAt = Date.now();
+  const job = (async () => {
+    const resp = await api(`/api/logs?limit=400&level=${encodeURIComponent(level)}`);
+    if (!resp.ok) return;
+    views.renderLogs(resp.data.logs || []);
+  })();
+  logsJob = job;
+  try { await job; } finally { logsJob = null; }
 }
 
 async function openDownloadDir() {

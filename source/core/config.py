@@ -59,9 +59,10 @@ _migrate_database_name()
 
 # 这个版本号同时用作静态资源的缓存清除参数（templates/index.html 里的 ?v=），
 # 前端有重要改动时顺手加一，确保用户一定拿到新文件而不是缓存的旧版。
-VERSION = "3.2.2"
+VERSION = "3.2.4"
 APP_NAME = "动漫下载机"                 # 界面显示用中文名
 APP_NAME_EN = "Anime Downloader"        # 对应英文名
+MUSIC_DIR_HINT = "音乐"                 # 音乐目录默认子目录名
 
 # ---------------------------------------------------------------- 默认设置
 # 免责声明的条款版本。修改条款正文时把这个数字 +1，
@@ -71,6 +72,9 @@ DISCLAIMER_VERSION = 1
 DEFAULT_SETTINGS = {
     # 下载（Docker 里可用 AD_DOWNLOAD_DIR 指定，例如挂到 /downloads）
     "download_dir": DOWNLOAD_DIR,
+    # 音乐保存目录。留空就用「下载目录/音乐」——音乐混在番剧库里会被扫成番剧，
+    # 所以默认单独一个子目录，但允许用户指到别的盘（比如放歌的移动硬盘）。
+    "music_dir": "",
     "temp_dir": os.path.join(DOWNLOAD_DIR, ".tmp"),
     "naming_scheme": "simple",          # simple / jellyfin / emby / plex / fnos
     "default_season": 1,
@@ -81,7 +85,12 @@ DEFAULT_SETTINGS = {
     # 并发与网络
     "concurrent_tasks": 3,              # 同时下载的任务(剧集)数
     "segment_threads": 8,               # 单个任务的分片并发数
-    "max_retries": 3,
+    "downloader": "pySmartDL",          # 传输层内核：pySmartDL（多线程分块）/ http（单连接 Range）
+    "downloader_threads": 5,            # pySmartDL 的分块线程数
+    "max_retries": 3,                   # 单次下载内部的重试次数（分片/连接级）
+    "auto_retry": True,                 # 任务整体失败后是否自动重新排队
+    "auto_retry_limit": 2,              # 自动重新排队的次数（0 = 只重试一次也不排）
+    "auto_retry_delay": 8,              # 自动重排队前的等待秒数（给源站喘口气）
     "request_timeout": 15,
     "chunk_size": 262144,               # 普通直链下载块大小
     "user_agent": ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
@@ -101,6 +110,13 @@ DEFAULT_SETTINGS = {
     "delete_ts_after_remux": True,
     "keep_temp_segments": False,
     "verify_video": True,               # 合并后校验文件
+    # 下载引擎调优
+    "torrent_auto_pick": True,          # 磁力任务先测速，挑最快的候选（同一集的多个档位/多个源）
+    "torrent_probe_seconds": 12,         # 每个候选测速秒数；0 关闭测速直接下
+    "direct_connections": 4,            # 直链下载的连接数（多段分块并行）
+    "retry_backoff": 1.2,               # 重试退避基数（秒），按指数增长，上限 15 秒
+    "hls_gap_tolerance": 5,             # m3u8 缺片容忍比例（%），超过即判定失败
+    "temp_keep_days": 7,                # 断点临时目录保留天数，过期由清理器回收
     # 整理完自动去重：同一集有多份时把多余的挪到 _重复/（不删除）
     "dedup_on_organize": True,
     # 弹幕存成什么：xml（播放器通用）/ ass（可直接压进视频）/ both
@@ -120,13 +136,15 @@ DEFAULT_SETTINGS = {
     "title_text": "",                   # 自定义标题（留空用默认 动漫下载机）
     "title_color": "",                  # 自定义标题颜色（留空跟随主题）
     # 页面颜色（留空则跟随亮/暗主题；填了就不分主题，始终生效）
-    "palette": "default",               # 配色方案预设 key（default/ink/paper/... 或 custom）
+    "palette": "apple",                 # 配色方案预设 key（default/apple/paper/... 或 custom）
     "accent_color": "",                 # 主色：按钮、选中态、进度条、链接
     "bg_color": "",                     # 页面底色
     "panel_color": "",                  # 卡片/面板底色
     "panel_2_color": "",                # 次级底色：表头、统计格、日志框
     # 动效
     "animations": "full",               # full 全部 | subtle 仅状态 | off 关闭
+    "motion": "apple",                  # steady 稳健 | apple 苹果弹簧动效（默认）
+    "glass": "strong",                  # 液态玻璃：off 纯色 | soft 标准 | strong 强化 | liquid 折射
     # 浏览器取流（播放器嗅探）：只对声明了需要的源生效；
     # 关掉后这些源会退回纯 HTTP 方式（抓不到就报错），普通源不受影响
     "browser_resolver": True,
@@ -318,6 +336,11 @@ class Config:
         path = self.get("download_dir") or DEFAULT_SETTINGS["download_dir"]
         return self._usable_dir(path, "下载目录",
                                 os.path.join(DATA_DIR, "downloads"))
+
+    def music_dir(self) -> str:
+        path = (self.get("music_dir") or "").strip()
+        fallback = os.path.join(self.download_dir(), MUSIC_DIR_HINT)
+        return self._usable_dir(path or fallback, "音乐目录", fallback)
 
     def temp_dir(self) -> str:
         path = self.get("temp_dir") or DEFAULT_SETTINGS["temp_dir"]

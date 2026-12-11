@@ -7,7 +7,10 @@
    ============================================================ */
 function applyTheme(theme) {
   const dark = theme === 'dark';
-  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  const root = document.documentElement;
+  /* 切主题同样走「无过渡窗口」：换完两帧再放开，一次重排，不是慢慢化开。 */
+  guardTransitions(root);
+  root.dataset.theme = dark ? 'dark' : 'light';
   document.documentElement.dataset.bsTheme = dark ? 'dark' : 'light';
   const button = $('#btn-theme-toggle');
   if (button) {
@@ -54,9 +57,25 @@ function luminance(color) {
 /** 把自定义颜色写进 CSS 变量。
  *  空字符串 = 跟随亮/暗主题（移除内联变量，交回主题决定）。 */
 
-function applyColors(s) {
+/** 整站有 500+ 个元素带颜色过渡、30+ 个带 backdrop-filter。一次性改写底色/主色时，
+ *  若放任它们各跑 240ms 过渡，就是几百个元素逐帧重算 + 玻璃面板每帧重新合成，
+ *  手感直接变成一卡一卡。这里开一个两帧的「无过渡窗口」：一次重排换完所有颜色。 */
+function guardTransitions(root) {
+  root.classList.add('theme-switching');
+  requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove('theme-switching')));
+}
+
+function applyColors(settings) {
   const root = document.documentElement;
+  guardTransitions(root);
   const valid = (v) => v && window.CSS && CSS.supports && CSS.supports('color', v);
+  /* 预设按当前主题解析再落色：像「苹果」这种亮/暗各一套的预设，
+     切主题时同一张卡会自动换成另一套，用户不用存两份。 */
+  const theme = root.dataset.theme === 'dark' ? 'dark' : 'light';
+  const preset = (typeof resolvePalette === 'function') ? resolvePalette(settings.palette, theme) : null;
+  // 让 CSS 也能按预设上皮肤（个别预设的额外装饰可挂在 html[data-palette="…"] 上）
+  root.dataset.palette = String(settings.palette || 'default');
+  const s = preset ? Object.assign({}, settings, preset) : settings;
   const map = {
     accent_color: ['--primary', '--primary-dark', '--primary-soft'],
     bg_color: ['--bg'],
@@ -74,12 +93,19 @@ function applyColors(s) {
   // 主色的伴生色：由主色算出来，保证按钮悬停、选中底纹也协调
   const accent = String(s.accent_color || '').trim();
   if (valid(accent)) {
-    root.style.setProperty('--primary-dark', accent);
+    // 悬停色：深主色提亮、浅主色压暗，保证 hover 有可见变化
+    const accentLum = luminance(accent);
+    const lightAccent = accentLum === null ? theme === 'dark' : accentLum >= 0.42;
+    root.style.setProperty('--primary-dark',
+      `color-mix(in srgb, ${accent} 78%, ${lightAccent ? '#000000' : '#ffffff'})`);
     root.style.setProperty('--primary-soft',
       `color-mix(in srgb, ${accent} 14%, var(--panel))`);
+    // 主按钮上的字由主色亮度决定，否则亮色主题套琥珀色时白字几乎看不见
+    root.style.setProperty('--primary-fg', lightAccent ? '#1b0f0a' : '#fffaf7');
   } else {
     root.style.removeProperty('--primary-dark');
     root.style.removeProperty('--primary-soft');
+    root.style.removeProperty('--primary-fg');
   }
 
   /* 文字/描边色补偿。
@@ -93,12 +119,12 @@ function applyColors(s) {
 
   const TEXT_VARS = {
     'on-dark': {
-      '--fg': '#e8ecf3', '--fg-dim': '#a5aebd', '--fg-mute': '#6d7686',
-      '--line': '#2b323d', '--line-strong': '#3a4250', '--hover': '#262d38',
+      '--fg': '#f7f5f2', '--fg-dim': '#c2beb8', '--fg-mute': '#8d877f',
+      '--line': 'rgba(250,248,245,.09)', '--line-strong': 'rgba(250,248,245,.18)', '--hover': '#232327',
     },
     'on-light': {
-      '--fg': '#1f2430', '--fg-dim': '#5b6474', '--fg-mute': '#98a1b0',
-      '--line': '#e3e8f0', '--line-strong': '#cdd5e1', '--hover': '#eef2f9',
+      '--fg': '#1a1817', '--fg-dim': '#5d5750', '--fg-mute': '#8d867d',
+      '--line': 'rgba(26,23,20,.09)', '--line-strong': 'rgba(26,23,20,.17)', '--hover': '#efebe5',
     },
   };
   // 没有自定义底色时不接管（交回主题），避免主题下的对比被固定值破坏
@@ -121,6 +147,29 @@ function applyAnimations(level) {
     cached.anim = mode;
     localStorage.setItem('anime-downloader-appearance', JSON.stringify(cached));
   } catch (e) { /* 忽略缓存失败 */ }
+}
+
+/** 动效风格：steady 稳健（默认）/ apple 苹果。只换「怎么动」，不改时长档位。 */
+function applyMotion(style) {
+  const mode = style === 'apple' ? 'apple' : 'steady';
+  document.documentElement.dataset.motion = mode;
+  try {
+    const cached = JSON.parse(localStorage.getItem('anime-downloader-appearance') || '{}');
+    cached.motion = mode;
+    localStorage.setItem('anime-downloader-appearance', JSON.stringify(cached));
+  } catch (e) { /* 忽略缓存失败 */ }
+}
+
+/** 液态玻璃：off 纯色面板 / soft 标准 / strong 更透。只改一个 data 属性，样式全在 CSS 里。 */
+function applyGlass(level) {
+  let mode = ['soft', 'strong', 'liquid'].includes(level) ? level : 'off';
+  // 折射档依赖 backdrop-filter 引用 SVG 滤镜，只有 Chromium 认；其它内核退回强化档
+  if (mode === 'liquid' && !(window.LiquidGlass && window.LiquidGlass.supported())) mode = 'strong';
+  // 折射档的底色/描边/内缘高光直接复用「强化」档，只多挂一个标记供 CSS 微调透明度
+  document.documentElement.dataset.glass = mode === 'liquid' ? 'strong' : mode;
+  document.documentElement.dataset.glassRefract = mode === 'liquid' ? '1' : '0';
+  if (window.LiquidGlass) window.LiquidGlass.apply(mode);
+  return mode;
 }
 
 function applyAppearance(settings) {
@@ -163,6 +212,8 @@ function applyAppearance(settings) {
   // 自定义配色与动效档位
   applyColors(s);
   applyAnimations(s.animations || 'full');
+  applyMotion(s.motion || 'steady');
+  const glass = applyGlass(s.glass || 'off');
 
   // 缓存一份外观，供下次刷新时在样式表加载后立刻套用（防止闪白）
   try {
@@ -171,11 +222,14 @@ function applyAppearance(settings) {
       bg_image: bg, bg_blur: blur, bg_dim: Math.round(dim * 100),
       bg_panel_alpha: alpha, bg_fit: s.bg_fit || 'cover',
       title_color: (color && CSS.supports('color', color)) ? color : '',
+      palette: String(s.palette || '').trim(),
       accent_color: String(s.accent_color || '').trim(),
       bg_color: String(s.bg_color || '').trim(),
       panel_color: String(s.panel_color || '').trim(),
       panel_2_color: String(s.panel_2_color || '').trim(),
       anim: ['full', 'subtle', 'off'].includes(s.animations) ? s.animations : 'full',
+      motion: s.motion === 'apple' ? 'apple' : 'steady',
+      glass: glass,
     }));
   } catch (e) { /* 隐私模式下 localStorage 可能不可用 */ }
 
@@ -236,6 +290,8 @@ function bindAppearanceControls() {
       panel_color: readColor('panel_color'),
       panel_2_color: readColor('panel_2_color'),
       animations: colorInput('animations') || read('animations') || 'full',
+      glass: read('glass') || 'off',
+      motion: read('motion') || 'steady',
     });
   };
 
@@ -267,7 +323,7 @@ function bindAppearanceControls() {
   });
 
   // 文本类（标题、填充方式）改动也预演
-  ['title_text', 'bg_fit', 'animations'].forEach((key) => {
+  ['title_text', 'bg_fit', 'animations', 'glass', 'motion'].forEach((key) => {
     const node = $(`#set-${key}`);
     if (!node) return;
     node.addEventListener(node.tagName === 'SELECT' ? 'change' : 'input', preview);
@@ -293,8 +349,9 @@ function bindAppearanceControls() {
     card.addEventListener('click', (e) => {
       e.preventDefault();
       const key = card.dataset.palette;
-      const preset = (typeof THEME_PALETTES !== 'undefined' ? THEME_PALETTES : [])
-        .find((p) => p.key === key);
+      const theme = (document.documentElement.dataset.theme === 'dark') ? 'dark' : 'light';
+      // 按当前主题取色：苹果在亮色下是系统灰，在暗色下是纯黑
+      const preset = (typeof resolvePalette === 'function') ? resolvePalette(key, theme) : null;
       if (!preset) return;
       ['accent_color', 'bg_color', 'panel_color', 'panel_2_color'].forEach((k) => {
         const text = document.querySelector(
@@ -306,6 +363,12 @@ function bindAppearanceControls() {
       });
       const hidden = $('#set-palette');
       if (hidden) hidden.value = key;
+      // 未保存的预览也要跟着切主题：同步进内存里的设置，
+      // 否则一按暗色开关就弹回已保存的旧配色。
+      if (typeof state !== 'undefined' && state.settings) {
+        state.settings.palette = key;
+        PALETTE_KEYS.forEach((k) => { state.settings[k] = preset[k] || ''; });
+      }
       $$('#settings-form .palette-card').forEach((c) =>
         c.classList.toggle('active', c === card));
       preview();
@@ -330,9 +393,14 @@ function bindAppearanceControls() {
           `.setting-input[data-role="color-text"][data-key="${key}"]`);
         cur[key] = node ? node.value.trim() : '';
       });
+      const theme = (document.documentElement.dataset.theme === 'dark') ? 'dark' : 'light';
       const list = (typeof THEME_PALETTES !== 'undefined' ? THEME_PALETTES : []);
-      const match = list.find((p) => ['accent_color', 'bg_color', 'panel_color', 'panel_2_color']
-        .every((key) => String(p[key] || '') === cur[key]));
+      const match = list.find((p) => {
+        // 只跟「当前主题下的那一套」比对，否则暗色主题下永远认不出苹果
+        const colors = (typeof resolvePalette === 'function') ? resolvePalette(p.key, theme) : p;
+        return colors && ['accent_color', 'bg_color', 'panel_color', 'panel_2_color']
+          .every((key) => String(colors[key] || '') === cur[key]);
+      });
       hidden.value = match ? match.key : 'custom';
       $$('#settings-form .palette-card').forEach((c) =>
         c.classList.toggle('active', Boolean(match) && c.dataset.palette === match.key));
@@ -430,3 +498,22 @@ async function afterBackgroundChanged(name, message) {
 
 /* ---------------------------------------------------------- 外观设置交互
    必须在 views.settings() 渲染出表单**之后**调用，否则查不到控件 */
+
+/* ---------------------------------------------------------- 液态玻璃：指尖发光
+   讲座里玻璃在交互时会「instantly flexing and energizing with light」——光从按下的
+   那一点亮起来。这里只把指针位置写成百分比变量，材质与时长全交给 CSS 决定。 */
+(function bindGlassGlow() {
+  const SEL = '.btn, .tab, .sort-group .btn, .nav-tabs .nav-link, .select-trigger, .g-toggle';
+  document.addEventListener('pointerdown', (event) => {
+    const target = event.target;
+    const el = target && target.closest ? target.closest(SEL) : null;
+    if (!el) return;
+    const box = el.getBoundingClientRect();
+    if (!box.width || !box.height) return;
+    const px = Math.min(1, Math.max(0, (event.clientX - box.left) / box.width));
+    const py = Math.min(1, Math.max(0, (event.clientY - box.top) / box.height));
+    el.style.setProperty('--lg-px', (px * 100).toFixed(1) + '%');
+    el.style.setProperty('--lg-py', (py * 100).toFixed(1) + '%');
+  }, { capture: true, passive: true });
+})();
+

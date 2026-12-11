@@ -4,6 +4,10 @@
    ============================================================ */
 const views = {};
 
+/* 封面走同源代理：浏览器侧访问不到第三方图床（fetch/img 都直接失败），
+   服务端 /api/cover 代取并缓存，前端只认同源地址。 */
+const coverSrc = (u) => (u ? `/api/cover?u=${encodeURIComponent(u)}` : '');
+
 /* ---------------------------------------------------------- 顶部状态条 */
 views.ticker = function (name) {
   const label = { search: '番剧搜索', sources: '动漫源', tasks: '下载任务',
@@ -219,7 +223,7 @@ views.slot = function (variant, index) {
          data-source="${esc(cur.source || '')}">
       <span class="slot-no">${String(index + 1).padStart(2, '0')}</span>
       <span>${cur.cover
-        ? `<img class="slot-thumb" src="${esc(cur.cover)}" alt="" loading="lazy"
+        ? `<img class="slot-thumb" src="${esc(coverSrc(cur.cover))}" alt="" loading="lazy"
              onerror="this.style.visibility='hidden'">`
         : '<span class="slot-thumb ph"><i class="bi bi-film"></i></span>'}</span>
       <span class="slot-main">
@@ -376,6 +380,12 @@ views.tasks = function (tasks) {
   }
   const { ordered, finishedRank } = orderTasks(tasks);
 
+  // 入场动画只给「这次新出现」的行与分组，而且首次渲染不播：
+  // 切到本页时整页已经在错峰浮起，行再动一次就是双重动画。
+  const seenRows = new Set(Array.from(box.querySelectorAll('.task-row')).map((el) => el.dataset.id));
+  const seenGroups = new Set(Array.from(box.querySelectorAll('.task-group')).map((el) => el.dataset.anime));
+  const settled = state.__taskListSettled === true;
+
   box.innerHTML = ordered.map(([anime, list]) => {
     const running = list.filter((t) => t.status === 'running').length;
     const queued = list.filter((t) => t.status === 'queued').length;
@@ -399,7 +409,7 @@ views.tasks = function (tasks) {
       <div class="task-group ${collapsed ? 'collapsed' : ''}" data-anime="${esc(anime)}">
         <div class="task-group-head">
           <button class="g-toggle" data-group-toggle title="${collapsed ? '展开' : '收起'}">
-            <i class="bi bi-chevron-${collapsed ? 'right' : 'down'}"></i>
+            <i class="bi bi-chevron-down"></i>
           </button>
           <span class="g-name">${esc(anime)}</span>
           <span class="badge badge-dim">${list.length} 集</span>
@@ -424,6 +434,24 @@ views.tasks = function (tasks) {
         </div>
       </div>`;
   }).join('');
+
+  state.__taskListSettled = true;
+  if (!settled) return;
+
+  // 新分组整块浮起；已有分组里只让新加入的集浮起，且封顶 12 个、最多错 6 档。
+  // 一次进 157 集时若全播，等于在主线程上堆 157 个动画，又会「抽搐」。
+  let groupIndex = 0;
+  box.querySelectorAll('.task-group').forEach((group) => {
+    if (!seenGroups.has(group.dataset.anime)) {
+      markEntrance(group, Math.min(groupIndex++, 3) * 40);
+      return;
+    }
+    let rowIndex = 0;
+    group.querySelectorAll('.task-row').forEach((row) => {
+      if (seenRows.has(row.dataset.id) || rowIndex >= 12) return;
+      markEntrance(row, Math.min(rowIndex++, 6) * 25);
+    });
+  });
 };
 
 /** 一行的「结构指纹」：只有这些字段变了才需要重建 DOM。
@@ -569,7 +597,146 @@ views.updateTaskRows = function (tasks) {
   return true;
 };
 
+/**
+ * 切到任务页时，让列表按「番剧组」错峰浮起一次。
+ *
+ * 为什么不逐行播：一集一个 .task-row，157 集会同时启动 157 个动画；
+ * 分组只有几个，整块浮入的节奏也更接近「内容进场」而不是「数据抖动」。
+ * 只在切视图时调用（boot.js 打标记，tasks.js 渲染完消费），Socket 轮询不触发。
+ */
+/* 入场类用完就摘掉。留着它的代价是：视图从 display:none 变回 block 时，
+   同一个 animation 名会在节点上重新开始跑——切走再切回来，分组又弹一下。 */
+function markEntrance(el, delay) {
+  el.classList.add('fx-row-in');
+  el.style.animationDelay = delay + 'ms';
+  clearTimeout(el.__fxTimer);
+  el.__fxTimer = setTimeout(() => {
+    el.classList.remove('fx-row-in');
+    el.style.animationDelay = '';
+  }, delay + 320);
+}
+
+views.playTaskEntrance = function (maxItems) {
+  const box = $('#task-list');
+  if (!box) return 0;
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return 0;
+  if (document.documentElement.dataset.anim === 'off') return 0;
+  const items = Array.from(box.children).filter((el) =>
+    el.classList.contains('task-group') || el.classList.contains('task-row'));
+  if (!items.length) return 0;
+  // 先清掉上一轮的类与延时，否则重播不会触发（同一个 animation 名不会重启）
+  items.forEach((el) => { el.classList.remove('fx-row-in'); el.style.animationDelay = ''; });
+  void box.offsetWidth;
+  items.slice(0, maxItems || 6).forEach((el, index) => markEntrance(el, index * 45));
+  return Math.min(items.length, maxItems || 6);
+};
+
 /* ---------------------------------------------------------- 媒体库 */
+/* 番剧库是异步渲染的：切页那一帧卡片还是空的，入场动画早就播完，
+   数据回来直接把列表砸进去——看起来就是「这一页没有动画」。
+   所以渲染完单独补一次逐条浮起（和任务分组同一套 markEntrance）。 */
+views.playLibEntrance = function (maxItems) {
+  const box = $('#library-list');
+  if (!box) return 0;
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return 0;
+  if (document.documentElement.dataset.anim === 'off') return 0;
+  const items = Array.from(box.querySelectorAll('.lib-anime'));
+  if (!items.length) return 0;
+  items.forEach((el) => { el.classList.remove('fx-row-in'); el.style.animationDelay = ''; });
+  void box.offsetWidth;
+  // 面板先浮一次，行在里面接着错峰浮起
+  const card = document.querySelector('#view-library .card');
+  if (card) markEntrance(card, 0);
+  const limit = maxItems || 8;
+  items.slice(0, limit).forEach((el, index) => markEntrance(el, 60 + index * 45));
+  return Math.min(items.length, limit);
+};
+
+/* ---- 音乐 -------------------------------------------------------------- */
+function msDuration(ms) {
+  const total = Math.round((Number(ms) || 0) / 1000);
+  if (!total) return '--:--';
+  const m = Math.floor(total / 60);
+  const s = total % 60;
+  return m + ':' + String(s).padStart(2, '0');
+}
+
+views.musicResults = function (songs) {
+  const box = $('#music-results');
+  if (!box) return;
+  const list = songs || [];
+  $('#music-summary').textContent = list.length ? list.length + ' 首' : '没有结果';
+  if (!list.length) {
+    box.innerHTML = '<div class="empty"><i class="bi bi-music-note-list"></i>没有搜到，换个关键词试试</div>';
+    return;
+  }
+  const opened = new Set(Array.from(box.querySelectorAll('.ms-row[data-open="1"]')).map((el) => el.dataset.songId));
+  box.innerHTML = '<div class="ms-list">' + list.map((song, index) => {
+    const cover = song.cover
+      ? '<img src="' + esc(song.cover) + '" alt="" loading="lazy" referrerpolicy="no-referrer">'
+      : '<span class="ms-cover ph"><i class="bi bi-music-note"></i></span>';
+    return '<div class="ms-row" data-song-id="' + esc(song.song_id) + '" data-index="' + index + '">' +
+      '<span class="ms-no">' + String(index + 1).padStart(2, '0') + '</span>' +
+      '<span class="ms-cover">' + cover + '</span>' +
+      '<span class="ms-main">' +
+        '<span class="ms-name">' + esc(song.name) + '</span>' +
+        '<span class="ms-meta">' + esc(song.artist) + (song.album ? ' · ' + esc(song.album) : '') + ' · ' + msDuration(song.duration) + '</span>' +
+      '</span>' +
+      '<span class="ms-ops">' +
+        '<button class="btn btn-outline-light btn-sm js-ms-preview" title="试听"><i class="bi bi-play-fill"></i> 试听</button>' +
+        '<button class="btn btn-primary btn-sm js-ms-download" title="下载"><i class="bi bi-download"></i> 下载</button>' +
+      '</span>' +
+    '</div>';
+  }).join('') + '</div>';
+  state.musicSongs = list;
+  box.querySelectorAll('.ms-row').forEach((row) => {
+    if (opened.has(row.dataset.songId)) row.dataset.open = '1';
+  });
+  // 新一批结果整组浮起；只动 transform/opacity，最多 12 行，避免长列表压主线程
+  box.querySelectorAll('.ms-row').forEach((row, index) => {
+    if (index < 12) markEntrance(row, index * 26);
+  });
+};
+
+views.musicTasks = function (tasks) {
+  const box = $('#music-task-list');
+  if (!box) return;
+  // 记下已有任务的 id：进度每几百毫秒刷一次，只有新出现的任务才值得浮一下
+  const seenTasks = new Set(Array.from(box.querySelectorAll('.ms-task')).map((el) => el.dataset.taskId));
+  const list = tasks || [];
+  const running = list.filter((t) => t.status === 'downloading' || t.status === 'resolving' || t.status === 'queued').length;
+  const summary = $('#music-task-summary');
+  if (summary) summary.textContent = list.length ? (running ? running + ' 个进行中 · ' : '') + list.length + ' 条' : '';
+  if (!list.length) {
+    box.innerHTML = '<div class="empty">还没有下载任务</div>';
+    return;
+  }
+  box.innerHTML = '<div class="ms-tasks">' + list.map((task) => {
+    const pct = Number(task.progress) || 0;
+    const size = task.total_bytes
+      ? fmtSize(task.done_bytes) + ' / ' + fmtSize(task.total_bytes)
+      : (task.done_bytes ? fmtSize(task.done_bytes) : '');
+    const speed = task.speed ? ' · ' + fmtSize(task.speed) + '/s' : '';
+    const tag = task.status === 'completed' ? '<span class="tag completed">已完成</span>'
+      : task.status === 'failed' ? '<span class="tag failed">失败</span>'
+      : task.status === 'canceled' ? '<span class="tag canceled">已取消</span>'
+      : '<span class="tag running">' + (task.status === 'downloading' ? '下载中' : task.status === 'resolving' ? '解析中' : '排队中') + '</span>';
+    return '<div class="ms-task" data-task-id="' + esc(task.id) + '">' +
+      '<span class="ms-task-main">' +
+        '<span class="ms-task-name">' + esc(task.name) + '<em>' + esc(task.artist) + '</em></span>' +
+        '<span class="ms-task-sub">' + tag + ' <span class="ms-task-msg">' + esc(task.message || '') + '</span></span>' +
+      '</span>' +
+      '<span class="ms-task-bar"><i style="width:' + Math.max(0, Math.min(100, pct)) + '%"></i></span>' +
+      '<span class="ms-task-size">' + esc(size + speed) + '</span>' +
+    '</div>';
+  }).join('') + '</div>';
+  let freshIndex = 0;
+  box.querySelectorAll('.ms-task').forEach((row) => {
+    if (seenTasks.has(row.dataset.taskId) || freshIndex >= 6) return;
+    markEntrance(row, freshIndex++ * 40);
+  });
+};
+
 views.library = function (data) {
   const box = $('#library-list');
   const items = (data.items || []).filter((i) => i.episode_count);
@@ -581,12 +748,38 @@ views.library = function (data) {
   if (!items.length) {
     box.innerHTML = `<div class="empty"><i class="bi bi-folder2"></i>下载目录中还没有视频文件
       <div class="text-dim mono mt-2" style="font-size:11px">${esc(data.download_dir || '')}</div></div>`;
+    box.__sig = 'empty';
     return;
   }
+  /* 内容签名：切回番剧库时 /api/library 会重新返回同一份数据。若按旧逻辑无条件
+     重建 innerHTML，列表会先被清空再落回来，叠加入场动画就成了「跳一下再浮起」
+     ——用户说的抽搐。签名相同就一个节点都不动，也不重播动画。 */
+  const sig = items.map((item) => [
+    item.anime_name,
+    item.episode_count,
+    item.size,
+    item.episodes.length,
+    item.episodes.filter((e) => (e.subtitles || []).length).length,
+    item.episodes.filter((e) => (e.danmaku || []).length).length,
+  ].join('|')).join(';');
+  if (box.__sig === sig && box.querySelector('.lib-list')) {
+    /* 数据没变：不重建 DOM（重建会让列表清空再落回 = 抽搐），但用户要的入场
+       照样播——直接在现有节点上重跑 mo-fade-up，只动 opacity/transform，
+       不触发任何排版。 */
+    if (state.__libEnterPending) {
+      state.__libEnterPending = false;
+      requestAnimationFrame(() => views.playLibEntrance());
+    }
+    return;
+  }
+  box.__sig = sig;
+  /* 重建会丢掉展开状态，先记住哪些番是展开的 */
+  const opened = new Set(Array.from(box.querySelectorAll('.lib-anime[open]'))
+    .map((el) => el.dataset.anime));
   box.innerHTML = `<div class="lib-list">${items.map((item, index) => {
     const subCount = item.episodes.filter((e) => (e.subtitles || []).length).length;
     return `
-    <details class="lib-anime" data-anime="${esc(item.anime_name)}" ${index === 0 ? 'open' : ''}>
+    <details class="lib-anime" data-anime="${esc(item.anime_name)}" ${(opened.size ? opened.has(item.anime_name) : index === 0) ? 'open' : ''}>
       <summary>
         <span class="slot-no">${String(index + 1).padStart(2, '0')}</span>
         <span class="nm">${esc(item.anime_name)}</span>
@@ -635,6 +828,10 @@ views.library = function (data) {
       </div>
     </details>`;
   }).join('')}</div>`;
+  if (state.__libEnterPending) {
+    state.__libEnterPending = false;
+    requestAnimationFrame(() => views.playLibEntrance());
+  }
 };
 
 /* ---------------------------------------------------------- 设置 */
@@ -649,9 +846,11 @@ const THEME_PALETTES = [
     accent_color: '', bg_color: '', panel_color: '', panel_2_color: '',
   },
   {
-    key: 'ink', label: '墨蓝',
-    hint: '深色页面 + 更深的面板，接近 IDE/终端的观感',
-    accent_color: '#4d84f5', bg_color: '#0f1115', panel_color: '#161a22', panel_2_color: '#1c2230',
+    key: 'apple', label: '苹果',
+    hint: 'macOS 系统灰 + 系统蓝；亮色 #f5f5f7 / 暗色 #000，两种主题各一套',
+    accent_color: '#0071e3', bg_color: '#f5f5f7', panel_color: '#ffffff', panel_2_color: '#ecedf0',
+    light: { accent_color: '#0071e3', bg_color: '#f5f5f7', panel_color: '#ffffff', panel_2_color: '#ecedf0' },
+    dark: { accent_color: '#0a84ff', bg_color: '#000000', panel_color: '#1c1c1e', panel_2_color: '#2c2c2e' },
   },
   {
     key: 'paper', label: '纸白',
@@ -669,9 +868,39 @@ const THEME_PALETTES = [
     accent_color: '#0f766e', bg_color: '#eef4f2', panel_color: '#ffffff', panel_2_color: '#e7f0ed',
   },
   {
+    key: 'ocean', label: '海盐',
+    hint: '冷调淡青底 + 深青主色，久看不刺眼',
+    accent_color: '#0f6d8c', bg_color: '#eff5f8', panel_color: '#ffffff', panel_2_color: '#e3eef4',
+  },
+  {
+    key: 'sakura', label: '樱粉',
+    hint: '粉白底 + 玫红主色，唯一带点情绪的亮色方案',
+    accent_color: '#b83f68', bg_color: '#fbf1f3', panel_color: '#ffffff', panel_2_color: '#f6e3e8',
+  },
+  {
+    key: 'ink', label: '墨蓝',
+    hint: '深色页面 + 更深的面板，接近 IDE/终端的观感',
+    accent_color: '#4d84f5', bg_color: '#0f1115', panel_color: '#161a22', panel_2_color: '#1c2230',
+  },
+  {
+    key: 'midnight', label: '午夜',
+    hint: '近黑的冷蓝底 + 亮蓝主色，夜里做后台最省眼',
+    accent_color: '#6b9bff', bg_color: '#0a0f1a', panel_color: '#111827', panel_2_color: '#19213a',
+  },
+  {
     key: 'violet', label: '夜紫',
     hint: '深紫底 + 紫色主色，暗环境下对比柔和',
     accent_color: '#8b5cf6', bg_color: '#14111f', panel_color: '#1c1830', panel_2_color: '#241f3d',
+  },
+  {
+    key: 'ember', label: '炭橙',
+    hint: '炭黑底 + 炽橙主色，和默认赤陶同一色系但更沉',
+    accent_color: '#f08a4b', bg_color: '#17120f', panel_color: '#221a15', panel_2_color: '#2c221b',
+  },
+  {
+    key: 'graphite', label: '石墨',
+    hint: '纯中性灰阶，几乎无色相，适合长时间比对进度条',
+    accent_color: '#c9c9d1', bg_color: '#131315', panel_color: '#1b1b1e', panel_2_color: '#242428',
   },
   {
     key: 'contrast', label: '高对比',
@@ -680,11 +909,63 @@ const THEME_PALETTES = [
   },
 ];
 
+const PALETTE_KEYS = ['accent_color', 'bg_color', 'panel_color', 'panel_2_color'];
+
+/** 取一套预设在某主题下的四种颜色。
+ *  只写了平铺颜色的预设（旧预设）在两种主题下都用它；
+ *  写了 light/dark 的预设（苹果等）按当前主题切换 —— 同一个主题卡，
+ *  亮色下是系统灰，暗色下是纯黑，不用存两份。 */
+function resolvePalette(key, theme) {
+  const preset = (THEME_PALETTES || []).find((p) => p.key === key);
+  if (!preset) return null;
+  const variant = theme === 'dark' ? preset.dark : preset.light;
+  const source = variant || preset;
+  const out = { key: preset.key, label: preset.label };
+  PALETTE_KEYS.forEach((k) => { out[k] = String(source[k] || ''); });
+  return out;
+}
+
+/** 预设自身的颜色（用于卡片预览时按当前主题取色） */
+function palettePreviewColors(preset, theme) {
+  const variant = theme === 'dark' ? preset.dark : preset.light;
+  const source = variant || preset;
+  return {
+    accent_color: String(source.accent_color || ''),
+    bg_color: String(source.bg_color || ''),
+    panel_color: String(source.panel_color || ''),
+  };
+}
+
+/** 配色卡列表。色条按当前主题取色，这样苹果这类亮/暗两套的预设
+ *  在亮色主题下就能直接预览到灰白版，而不是永远显示同一套。 */
+function paletteCards(activeKey) {
+  const theme = (document.documentElement.dataset.theme === 'dark') ? 'dark' : 'light';
+  const fallback = theme === 'dark'
+    ? { bg_color: '#0b0b0c', panel_color: '#141416', accent_color: '#e8926b' }
+    : { bg_color: '#faf8f5', panel_color: '#ffffff', accent_color: '#b4502c' };
+  return THEME_PALETTES.map((p) => {
+    const c = palettePreviewColors(p, theme);
+    const auto = (p.light && p.dark) ? `<span class="palette-auto">随主题</span>` : '';
+    return `
+        <button type="button" class="palette-card${activeKey === p.key ? ' active' : ''}"
+                data-palette="${esc(p.key)}" title="${esc(p.hint || '')}">
+          <span class="palette-swatch">
+            <i style="background:${esc(c.bg_color || fallback.bg_color)}"></i>
+            <i style="background:${esc(c.panel_color || fallback.panel_color)}"></i>
+            <i style="background:${esc(c.accent_color || fallback.accent_color)}"></i>
+          </span>
+          <span class="palette-name">${esc(p.label)}${auto}</span>
+        </button>`;
+  }).join('');
+}
+
 SETTING_GROUPS = [
   {
     title: '下载位置', fields: [
       { key: 'download_dir', label: '下载目录', type: 'folder', span: 12,
         hint: '最终视频保存的位置，支持绝对路径' },
+      { key: 'music_dir', label: '音乐目录', type: 'folder', span: 12,
+        hint: '音乐单独放一处，不跟番剧混在一起；留空则用「下载目录/音乐」' },
       { key: 'temp_dir', label: '临时目录（分片缓存）', type: 'text', span: 12,
         hint: '下载中的分片先放这里，完成后自动清理' },
       { key: 'organize_by_anime', label: '每部动漫单独建文件夹', type: 'switch', span: 6 },
@@ -702,8 +983,27 @@ SETTING_GROUPS = [
     title: '并发与网络', fields: [
       { key: 'concurrent_tasks', label: '同时下载任务数', type: 'number', span: 3, min: 1, max: 20 },
       { key: 'segment_threads', label: '单任务分片并发', type: 'number', span: 3, min: 1, max: 32 },
+      { key: 'torrent_auto_pick', label: '自动选最快的源', type: 'switch', span: 6,
+        hint: '磁力任务开始前，把同一集的各个清晰度（以及将来多个源）各跑几秒测速，'
+            + '留下速度最快的那个继续下；关掉则直接用当前解析到的地址' },
+      { key: 'torrent_probe_seconds', label: '测速时长（秒）', type: 'number', span: 3, min: 0, max: 30,
+        hint: '每个候选测速多久；0 表示不测速。公开种做种者少，前 3 秒还在连 peer 不计，12 秒够分出快慢' },
+      { key: 'downloader', label: '下载内核', type: 'select', span: 3,
+        options: [['pySmartDL', 'pySmartDL（多线程分块）'],
+                  ['http', 'HTTP 分段（单连接 Range）']],
+        hint: 'anime-downloader 自带的两套传输层；pySmartDL 多线程更快，出错时切 HTTP 分段更稳' },
+      { key: 'downloader_threads', label: '分块线程数', type: 'number', span: 3, min: 1, max: 16,
+        hint: 'pySmartDL 内核的分块线程数，源站限速时调到 8 更快' },
       { key: 'search_concurrency', label: '检索并发源数', type: 'number', span: 3, min: 1, max: 20 },
-      { key: 'max_retries', label: '失败重试次数', type: 'number', span: 3, min: 0, max: 10 },
+      { key: 'max_retries', label: '单次下载重试', type: 'number', span: 3, min: 0, max: 10,
+        hint: '一次下载内部（分片/连接断了）最多重试几次，间隔按指数退避' },
+      { key: 'auto_retry', label: '失败自动重排队', type: 'switch', span: 3,
+        hint: '整个任务失败后（解析失败、源站抽风）自动重新排队再来一遍，'
+            + '换一次解析与线路；关掉就只停在失败态等你手动点重试' },
+      { key: 'auto_retry_limit', label: '自动重排队次数', type: 'number', span: 3, min: 0, max: 5,
+        hint: '每个任务最多自动重排几次；0 表示不自动重排。任务行会显示「自动重试剩 N 次」' },
+      { key: 'auto_retry_delay', label: '重排队等待（秒）', type: 'number', span: 3, min: 2, max: 120,
+        hint: '失败后等多久再排队。源站限流时给几秒缓冲，成功率更高' },
       { key: 'request_timeout', label: '请求超时（秒）', type: 'number', span: 3, min: 5, max: 120 },
       { key: 'source_timeout', label: '源超时（秒）', type: 'number', span: 3, min: 5, max: 120 },
       { key: 'proxy', label: 'HTTP 代理', type: 'text', span: 6, placeholder: 'http://127.0.0.1:7890' },
@@ -723,6 +1023,8 @@ SETTING_GROUPS = [
       { key: 'delete_ts_after_remux', label: '自动清理多余 .ts 产物', type: 'switch', span: 6,
         hint: '同名视频已是 mp4 时，删掉旧的 .ts（早期未装 ffmpeg 时留下的）' },
       { key: 'keep_temp_segments', label: '保留临时分片（排错用）', type: 'switch', span: 6 },
+      { key: 'temp_keep_days', label: '临时残留保留天数', type: 'number', span: 3, min: 1, max: 60,
+        hint: '超过这个天数的半成品与临时分片会被清理' },
       { key: 'verify_video', label: '完成后校验文件大小', type: 'switch', span: 6 },
       { key: 'dedup_on_organize', label: '整理后自动去重', type: 'switch', span: 6,
         hint: '自动整理 / 按季整理跑完后，把同一集多余的副本直接删除' },
@@ -759,9 +1061,13 @@ SETTING_GROUPS = [
       { key: 'panel_2_color', label: '次级底色', type: 'color', span: 6,
         hint: '表头、统计格、日志框这类浅一层的底；留空跟随主题',
         options: ['#f7f9fc', '#eef2f9', '#20262f', '#262d38'] },
-      { key: 'animations', label: '界面动效', type: 'anim', span: 8,
+      { key: 'animations', label: '界面动效', type: 'anim', span: 5,
         hint: '「仅状态」保留进度条流光与状态点呼吸（有助于判断是否在跑），关掉进场/悬停动画；'
               + '「关闭」则全部静止' },
+      { key: 'motion', label: '动效风格', type: 'motion', span: 3,
+        hint: '「苹果」把节奏换成弹簧：按下立刻压缩、松手回弹、弹窗从下方浮起、菜单从触发点张开；时长档位仍由左边控制' },
+      { key: 'glass', label: '液态玻璃', type: 'glass', span: 4,
+        hint: '面板转半透明：磨砂折射 + 对角反光 + 一圈暗色内缘高光，纯 CSS 实现；配「苹果」配色最接近 iOS 26 的观感' },
       { key: 'bg_image', label: '背景图', type: 'background', span: 12,
         hint: '可拖拽图片到这里、点选本地文件，或直接填一个 http(s) 图片地址' },
       { key: 'bg_blur', label: '背景模糊', type: 'range', span: 3, min: 0, max: 40, unit: 'px' },
@@ -996,16 +1302,7 @@ views.settingField = function (field, settings, schemes) {
     // 整套配色一键套用：写进 4 个隐藏输入，保存时随其它设置一起提交
     control = `<input type="hidden" class="setting-input" id="set-${field.key}"
                        data-key="${field.key}" value="${esc(value ?? '')}">
-      <div class="palette-grid">${THEME_PALETTES.map((p) => `
-        <button type="button" class="palette-card${value === p.key ? ' active' : ''}"
-                data-palette="${esc(p.key)}" title="${esc(p.hint || '')}">
-          <span class="palette-swatch">
-            <i style="background:${esc(p.bg_color || '#f4f6fb')}"></i>
-            <i style="background:${esc(p.panel_color || '#ffffff')}"></i>
-            <i style="background:${esc(p.accent_color)}"></i>
-          </span>
-          <span class="palette-name">${esc(p.label)}</span>
-        </button>`).join('')}</div>`;
+      <div class="palette-grid">${paletteCards(value)}</div>`;
   } else if (field.type === 'anim') {
     const val = ['full', 'subtle', 'off'].includes(value) ? value : 'full';
     control = `<select class="form-select setting-input" id="set-${field.key}"
@@ -1013,6 +1310,22 @@ views.settingField = function (field, settings, schemes) {
       <option value="full" ${val === 'full' ? 'selected' : ''}>全部（推荐）</option>
       <option value="subtle" ${val === 'subtle' ? 'selected' : ''}>仅状态（少动效）</option>
       <option value="off" ${val === 'off' ? 'selected' : ''}>关闭（完全静止）</option>
+    </select>`;
+  } else if (field.type === 'motion') {
+    const mval = value === 'apple' ? 'apple' : 'steady';
+    control = `<select class="form-select setting-input" id="set-${field.key}"
+                       data-key="${field.key}">
+      <option value="steady" ${mval === 'steady' ? 'selected' : ''}>稳健（默认）</option>
+      <option value="apple" ${mval === 'apple' ? 'selected' : ''}>苹果（弹簧回弹）</option>
+    </select>`;
+  } else if (field.type === 'glass') {
+    const gval = ['soft', 'strong', 'liquid'].includes(value) ? value : 'off';
+    control = `<select class="form-select setting-input" id="set-${field.key}"
+                       data-key="${field.key}">
+      <option value="off" ${gval === 'off' ? 'selected' : ''}>关闭（纯色面板）</option>
+      <option value="soft" ${gval === 'soft' ? 'selected' : ''}>标准（磨砂玻璃）</option>
+      <option value="strong" ${gval === 'strong' ? 'selected' : ''}>强化（更透、模糊更重）</option>
+      <option value="liquid" ${gval === 'liquid' ? 'selected' : ''}>折射（边缘真实弯曲背景）</option>
     </select>`;
   } else if (field.type === 'background') {
     const current = (value || '').trim();
@@ -1093,9 +1406,10 @@ views.collectSettings = function () {
 };
 
 /* ---------------------------------------------------------- 日志 */
-views.appendLog = function (entry, autoScroll) {
-  const box = $('#log-box');
-  if (!box) return;
+/* 单条日志节点。拆出来是为了让批量渲染只碰一次 DOM、只量一次高度：
+   原来 renderLogs 逐条调 appendLog，每条都读 scrollHeight 再写 scrollTop，
+   400 行就是 400 次强制排版，实测最慢一帧 58.9ms。 */
+views.logLine = function (entry) {
   const level = String(entry.level || 'INFO').toUpperCase();
   const line = document.createElement('div');
   line.className = 'log-line'
@@ -1104,7 +1418,14 @@ views.appendLog = function (entry, autoScroll) {
   line.innerHTML = `<span class="t">${esc(entry.time || '')}</span>
     <span class="lv ${esc(level)}">${esc(level)}</span>
     <span class="msg">${views.logMessage(entry.message || '')}</span>`;
-  box.appendChild(line);
+  return line;
+};
+
+views.appendLog = function (entry, autoScroll) {
+  const box = $('#log-box');
+  if (!box) return;
+  box.appendChild(views.logLine(entry));
+  box.__sig = null;                             // 追加过就不算「未变」，下次整批渲染照常走
   while (box.childElementCount > 800) box.removeChild(box.firstChild);
   const auto = $('#btn-log-autoscroll');
   if (autoScroll || (auto && auto.classList.contains('active'))) {
@@ -1123,10 +1444,18 @@ views.logMessage = function (message) {
 
 views.renderLogs = function (logs) {
   const box = $('#log-box');
-  box.innerHTML = '';
+  const list = (logs || []).slice(-800);
+  // 内容没变就不重建：点当前标签会重新拉一次 /api/logs，244 行白重建一次
+  // 仍要付出一次 innerHTML 替换 + 排版（实测一帧 33ms），签名相同直接返回。
+  const sig = list.length + ':' + list.map((entry) => entry.id).join(',');
+  if (box.__sig === sig) return;
+  box.__sig = sig;
   const auto = $('#btn-log-autoscroll').classList.contains('active');
-  (logs || []).forEach((entry) => views.appendLog(entry, false));
-  if (auto) box.scrollTop = box.scrollHeight;
+  const frag = document.createDocumentFragment();
+  list.forEach((entry) => frag.appendChild(views.logLine(entry)));
+  box.innerHTML = '';
+  box.appendChild(frag);                        // 一次挂载
+  if (auto) box.scrollTop = box.scrollHeight;   // 一次测量
 };
 
 /* ---------------------------------------------------------- 文件夹 */

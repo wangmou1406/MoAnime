@@ -454,6 +454,25 @@ class SourceManager:
         self.last_resolve_meta = dict(getattr(plugin, "last_resolve_meta", {}) or {})
         return url
 
+    def resolve_candidates(self, source_id: int, episode_url: str, anime_url: str = "",
+                           episode_name: str = "") -> List[dict]:
+        """同一集可选的其它取流方式（不同清晰度/不同线路），用于测速择优。
+
+        插件没实现 candidates() 就返回空表——下载器会退回「直接用解析到的地址」。
+        """
+        record = db.get_source(source_id=source_id)
+        if not record:
+            return []
+        plugin = self.build_plugin(record)
+        fn = getattr(plugin, "candidates", None)
+        if not callable(fn):
+            return []
+        try:
+            return list(fn(episode_url, anime_url, episode_name) or [])
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("取候选失败（%s）：%s", record.get("name"), exc)
+            return []
+
     def playlist_options(self, source_id: int, episode_url: str, anime_url: str = "") -> List[dict]:
         record = db.get_source(source_id=source_id)
         if not record:

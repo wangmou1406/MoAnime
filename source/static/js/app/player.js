@@ -90,11 +90,23 @@ async function openPlayer(index) {
      <span class="mono" style="word-break:break-all">${esc(url.slice(0, 140))}</span>`;
 
   // 走本机代理：视频站的分片不允许跨域，浏览器直连会被 CORS 拦
-  const proxied = `/api/video/stream?url=${encodeURIComponent(url)}`;
-  attachPlayer(video, proxied, url);
+  const proxied = '/api/video/stream?url=' + encodeURIComponent(url);
+  // 上游站点偶尔会把视频域名解析成不存在的拼写（例如 c1.ddbffcdn.com，
+  // 正确的 c1.ddbbffcdn.com），hls.js 对同一个失效地址重试一万次也没用。
+  // 给它一个重新解析的机会：网络错误时再问一次 /api/video/resolve。
+  const reResolve = async () => {
+    const again = await api('/api/video/resolve', 'POST', {
+      source_id: anime.source_id, episode_url: ep.url, anime_url: anime.url,
+    });
+    if (!again.ok || !again.data || !again.data.url) return null;
+    if (again.data.url === url) return null;
+    playerState.url = again.data.url;
+    return '/api/video/stream?url=' + encodeURIComponent(again.data.url);
+  };
+  attachPlayer(video, proxied, url, reResolve);
 }
 
-function attachPlayer(video, proxied, originalUrl) {
+function attachPlayer(video, proxied, originalUrl, reResolve) {
   const isHls = /\.m3u8(\?|$)/i.test(originalUrl);
 
   if (isHls && typeof Hls !== 'undefined' && Hls.isSupported()) {
@@ -115,7 +127,25 @@ function attachPlayer(video, proxied, originalUrl) {
       }
       video.play().catch((err) => {
         playerLog('play() 被拒绝', err && err.message);
-        playerMask(true, `浏览器拒绝了自动播放（${err && err.name}）。请点一下画面开始播放。`);
+        // 浏览器的自动播放策略要求先有一次用户手势：把遮罩变成播放按钮，
+        // 点一下就播，而不是让用户对着一块黑屏猜要做什么。
+        playerMask(true, '点一下画面开始播放');
+        const mask = $('#player-mask');
+        if (mask) {
+          // 只有真的播起来才摘掉监听：合成点击不算用户手势，首次可能仍被拒，
+          // 若此时把 handler 清掉，用户再点就彻底没反应了。
+          const start = () => {
+            video.play().then(() => {
+              playerMask(false);
+              mask.onclick = null;
+              video.onclick = null;
+              mask.classList.remove('is-tappable');
+            }).catch((e) => playerLog('再次 play() 失败', e && e.message));
+          };
+          mask.classList.add('is-tappable');
+          mask.onclick = start;
+          video.onclick = start;
+        }
       });
     });
     hls.on(Hls.Events.LEVEL_LOADED, () => playerLog('LEVEL_LOADED'));
@@ -125,7 +155,19 @@ function attachPlayer(video, proxied, originalUrl) {
       if (!data.fatal) return;
       const detail = data.details || data.type;
       if (data.type === Hls.ErrorTypes.NETWORK_ERROR) {
-        playerMask(true, `网络错误（${detail}），正在重试…`);
+        // 先换地址再重试：同一地址连续失败多半是域名/线路本身失效
+        if (reResolve && !hls.__reResolved) {
+          hls.__reResolved = true;
+          playerMask(true, '这个地址打不开，正在重新解析…');
+          reResolve().then((next) => {
+            if (!next) { playerMask(true, '网络错误（' + detail + '），重新解析也没拿到新地址。'); return; }
+            playerLog('重新解析成功', '换用新地址');
+            hls.loadSource(next);
+            hls.startLoad();
+          }).catch(() => playerMask(true, '网络错误（' + detail + '）。'));
+          return;
+        }
+        playerMask(true, '网络错误（' + detail + '），正在重试…');
         try { hls.startLoad(); return; } catch (e) { /* 落到下面 */ }
       }
       if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {

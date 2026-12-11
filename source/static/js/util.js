@@ -156,10 +156,11 @@ function toast(message, type = 'info', timeout = 3600) {
   node.className = `toast-item ${type}`;
   node.innerHTML = `<i class="bi bi-${icons[type] || icons.info}"></i><div>${esc(message)}</div>`;
   $('#toast-stack').appendChild(node);
+  // 退场走 motion.css 的 .is-out（缩放 + 淡出 200ms），不再手写 opacity 过渡：
+  // 手写的那版没有缩短距离，看起来是"变透明"而不是"收回去"。
   setTimeout(() => {
-    node.style.opacity = '0';
-    node.style.transition = 'opacity .25s';
-    setTimeout(() => node.remove(), 260);
+    node.classList.add('is-out');
+    setTimeout(() => node.remove(), 220);
   }, timeout);
 }
 

@@ -135,6 +135,39 @@ async function persistSourceState() {
    检索
    ============================================================ */
 
+/* 松手速度 → 弹簧（BV1Cw4H6vES3「苹果滑动的肉感」）
+   拖动时只记最近 120ms 的指针纵向位移，落下时把这段速度交给一次衰减振动，
+   而不是让行"啪"地停在落点。速度为 0 或用户要求减少动效时什么都不做。 */
+function trackDragSpeed(item) {
+  const rect = item.getBoundingClientRect();
+  const start = { y: rect.top + rect.height / 2, t: performance.now() };
+  item.__dragStart = start;
+  // 松手那一刻指针对起点位移 ÷ 手势时长 = 释放速度，正为向下
+  item.__readSpeed = (endY) => {
+    const st = item.__dragStart;
+    // 手势短于 30ms 也算 30ms：一次快速甩动的速度不该因为采样窗口太窄而被当成静止
+    const dt = Math.max(30, performance.now() - st.t);
+    const dy = (typeof endY === 'number' ? endY : st.y) - st.y;
+    return dy / dt;
+  };
+}
+
+function settleDroppedRow(id, vy) {
+  if (!vy || Math.abs(vy) < 0.12) return;                 // 慢慢放下的不该有惯性
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (document.documentElement.dataset.anim === 'off') return;
+  const row = document.querySelector('#source-list .rack-row[data-id="' + id + '"]');
+  if (!row) return;
+  const amp = Math.max(-28, Math.min(28, vy * 44));      // 甩得越快，冲得越远
+  const dur = Math.round(Math.max(280, Math.min(470, 470 - Math.abs(vy) * 70)));
+  row.animate([
+    { transform: 'translateY(0)' },
+    { transform: 'translateY(' + amp + 'px)', offset: 0.34 },
+    { transform: 'translateY(' + (-amp * 0.16) + 'px)', offset: 0.7 },
+    { transform: 'translateY(0)' },
+  ], { duration: dur, easing: 'cubic-bezier(.22,.86,.32,1)', composite: 'replace' });
+}
+
 function initSortable() {
   const box = $('#source-list');
   if (typeof Sortable === 'undefined' || !box) return;
@@ -147,7 +180,13 @@ function initSortable() {
     preventOnFilter: false,
     animation: 140,
     ghostClass: 'dragging',
+    onStart: (evt) => {
+      trackDragSpeed(evt.item);
+    },
     onEnd: async (evt) => {
+      const draggedId = Number(evt.item.dataset.id);
+      const rawEvt = evt.originalEvent || {};
+      const vy = evt.item.__readSpeed ? evt.item.__readSpeed(rawEvt.clientY) : 0;
       // 读实际渲染的行，选择器必须与 views.sources() 保持一致
       const ids = $$('#source-list .rack-row').map((row) => Number(row.dataset.id));
       const byId = new Map(state.sources.map((s) => [s.id, s]));
@@ -158,6 +197,8 @@ function initSortable() {
       views.sources(state.sources);
       views.searchSourcePicker(state.sources);
       initSortable();
+      // 重渲染后才拿得到新的那一行，所以速度要在重渲染前读好
+      settleDroppedRow(draggedId, vy);
     },
   });
 }

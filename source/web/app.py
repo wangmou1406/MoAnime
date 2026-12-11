@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """Web 层：Flask 应用装配与 Socket.IO 事件。"""
 import hmac
+import os
 import threading
 import time
 from ipaddress import ip_address
@@ -16,6 +17,33 @@ from core.task_manager import download_manager
 from sources.manager import source_manager
 
 logger = get_logger("moanime.web")
+
+_ASSET_STAMP = {"at": 0.0, "value": VERSION}
+
+
+def asset_version() -> str:
+    """静态资源的版本戳（m09342）。
+
+    模板里 CSS/JS 都带 ?v={{ version }}，原来用的是应用版本号 VERSION，
+    改样式时它不变，浏览器就会一直用缓存里的旧 app.css。
+    这里改成「版本号 + static 目录里最新的修改时间」，改完文件刷新即生效。
+    """
+    now = time.time()
+    if now - _ASSET_STAMP["at"] < 3.0:
+        return _ASSET_STAMP["value"]
+    newest = 0.0
+    try:
+        for dirpath, _dirnames, filenames in os.walk(STATIC_DIR):
+            for name in filenames:
+                try:
+                    newest = max(newest, os.path.getmtime(os.path.join(dirpath, name)))
+                except OSError:
+                    continue
+    except OSError:
+        newest = 0.0
+    value = "%s.%d" % (VERSION, int(newest)) if newest else VERSION
+    _ASSET_STAMP.update(at=now, value=value)
+    return value
 
 socketio = SocketIO(async_mode="threading", cors_allowed_origins="*", logger=False,
                     engineio_logger=False)
@@ -140,7 +168,7 @@ def create_app() -> Flask:
 
     @app.get("/")
     def index():
-        return render_template("index.html", version=VERSION, app_name=APP_NAME, app_name_en=APP_NAME_EN)
+        return render_template("index.html", version=asset_version(), app_name=APP_NAME, app_name_en=APP_NAME_EN)
 
     @app.get("/favicon.ico")
     def favicon():
@@ -155,7 +183,7 @@ def create_app() -> Flask:
     def not_found(_error):
         if request.path.startswith("/api"):
             return jsonify({"ok": False, "error": "接口不存在：%s" % request.path}), 404
-        return render_template("index.html", version=VERSION, app_name=APP_NAME, app_name_en=APP_NAME_EN), 404
+        return render_template("index.html", version=asset_version(), app_name=APP_NAME, app_name_en=APP_NAME_EN), 404
 
     @app.errorhandler(405)
     def method_not_allowed(error):
@@ -167,7 +195,7 @@ def create_app() -> Flask:
                 "error": "接口 %s 不支持 %s 方法（可用：%s）" % (
                     request.path, request.method, allowed or "未知"),
             }), 405
-        return render_template("index.html", version=VERSION, app_name=APP_NAME, app_name_en=APP_NAME_EN), 405
+        return render_template("index.html", version=asset_version(), app_name=APP_NAME, app_name_en=APP_NAME_EN), 405
 
     @app.errorhandler(500)
     def server_error(error):  # pragma: no cover
@@ -204,6 +232,8 @@ def init_runtime(app: Flask) -> None:
     """初始化运行期：广播器、内置动漫源、下载管理器。"""
     set_broadcaster(lambda entry: _emit("log", entry))
     download_manager.broadcaster = _emit
+    from core.music import music_manager
+    music_manager.broadcaster = _emit
     try:
         # 注意：要走子模块导入，sources 包本身不导出 seed_sources
         from sources import seed_sources as seed_module

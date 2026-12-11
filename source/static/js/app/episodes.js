@@ -17,7 +17,7 @@ async function checkEpisodeCount(button, seasonId) {
   button.disabled = true;
   button.innerHTML = '<i class="bi bi-hourglass-split"></i> 查询中…';
   box.hidden = false;
-  box.innerHTML = '<div class="line dim"><i class="bi bi-hourglass-split"></i> 正在查询 B 站…</div>';
+  box.innerHTML = '<div class="line dim"><span class="mo-dots" aria-hidden="true"><i></i></span> 正在查询 B 站…</div>';
 
   try {
     const payload = { anime_name: anime };
@@ -107,7 +107,7 @@ async function checkPanelEpisodes(seasonId) {
   button.disabled = true;
   button.innerHTML = '<i class="bi bi-hourglass-split"></i> 查询中…';
   box.hidden = false;
-  box.innerHTML = '<div class="line dim"><i class="bi bi-hourglass-split"></i> 正在查询 B 站…</div>';
+  box.innerHTML = '<div class="line dim"><span class="mo-dots" aria-hidden="true"><i></i></span> 正在查询 B 站…</div>';
 
   try {
     const payload = { anime_name: anime.name, episode_names: names };

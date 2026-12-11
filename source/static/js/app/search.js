@@ -72,7 +72,7 @@ async function doSearch() {
   const button = $('#btn-search');
   button.disabled = true;
   button.innerHTML = '<span class="spinner-border spinner-border-sm spinner-inline"></span> 检索中';
-  $('#search-results').innerHTML = '<div class="empty"><i class="bi bi-hourglass-split"></i>正在按优先级检索…</div>';
+  $('#search-results').innerHTML = '<div class="empty"><span class="mo-dots" aria-hidden="true"><i></i></span>正在按优先级检索…</div>';
   $('#search-summary').textContent = '检索中…';
   $('#search-elapsed').textContent = '';
   const searchJob = jobs.start(`聚合检索 · ${keyword}`, { total: enabled.length });

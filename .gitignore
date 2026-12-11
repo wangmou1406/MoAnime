@@ -75,3 +75,12 @@ pip-ephem-wheel-cache-*/
 pip-install-*/
 pip-unpack-*/
 
+# ---------------------------------------------------------------- 本机产物（不入库）
+.ui-shots/
+.tmp_probe_m3u8.py
+tools/
+source/tools/_*.py
+source/tools/adl2.zip
+source/tools/e2e_download.py
+source/tools/test_download.py
+source/static/css/_glass.css

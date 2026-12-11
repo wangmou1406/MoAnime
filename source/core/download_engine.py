@@ -1,10 +1,16 @@
 # -*- coding: utf-8 -*-
-"""下载引擎：支持 HLS(m3u8 分片) 与普通直链下载，含暂停 / 继续 / 取消。
+"""下载引擎：传输层全部交给 anime-downloader 的上游实现。
 
-设计要点
-  * 每个任务一个 TaskControl（事件 + 进度），由 DownloadManager 持有并对外暴露。
-  * HLS 分片多线程下载 -> 本地缓存 -> ffmpeg 合并/转封装（无 ffmpeg 时对 ts 直接拼接）。
-  * 普通直链支持 Range 断点续传。
+anime_downloader.downloader 提供三种传输后端，本项目直接沿用，不再自己写下载协议：
+
+  pySmartDL   downloader.SmartDL.pySmartDL            多线程分块，默认后端
+  http        downloader.http_downloader.HTTPDownloader  Range 分段、单连接
+  ffmpeg      downloader.external_downloader.ExternalDownloader  外部命令（m3u8 走这条）
+
+本文件只负责三件事：探测地址、驱动上游下载器、把进度/暂停/取消接到 TaskControl。
+
+hakuneko 是 Electron 应用，代码无法嵌进 Flask；它的下载模型——连接器拿到直链后
+入队、按任务重试、下完做后处理——由 task_manager 的队列与这里的 retry 包装承担。
 """
 import os
 import re
@@ -12,76 +18,61 @@ import shutil
 import subprocess
 import threading
 import time
-from concurrent.futures import ThreadPoolExecutor, as_completed
-from urllib.parse import urljoin, urlparse
 
-import m3u8
 import requests
 
+from anime_downloader.downloader import HTTPDownloader as _UpHTTP
+from anime_downloader.downloader import pySmartDL as _UpSmartDL
+from anime_downloader.downloader.external_downloader import ExternalDownloader as _UpExternal
+
 from .config import config
+from .ffmpeg_tools import ffmpeg_available, find_ffmpeg
 from .logging_setup import get_logger
-from .naming import build_download_path, ensure_parent_dir, guess_ext_from_url
-from .utils import build_session, human_size, sanitize_filename
+from .naming import build_download_path, guess_ext_from_url, resolve_existing_path
+from .utils import human_size, sanitize_filename
 
-logger = get_logger("moanime.download")
+logger = get_logger("moanime.download.engine")
 
-_FFMPEG = {"checked": False, "path": None}
-
-
-# ------------------------------------------------------------------ ffmpeg
-def find_ffmpeg() -> str:
-    """查找 ffmpeg：内置 tools/ -> 项目 bin/ -> 系统 PATH。
-
-    按平台选可执行文件名：Windows 用 ffmpeg.exe，Linux/macOS 用 ffmpeg。
-    Docker 镜像里装的是系统 ffmpeg（走 PATH），不会被 tools/ffmpeg.exe 干扰。
-    """
-    if _FFMPEG["checked"]:
-        return _FFMPEG["path"]
-    _FFMPEG["checked"] = True
-    from .config import ROOT_DIR
-
-    is_windows = os.name == "nt"
-    exe = "ffmpeg.exe" if is_windows else "ffmpeg"
-
-    candidates = [
-        os.path.join(ROOT_DIR, "tools", exe),
-        os.path.join(ROOT_DIR, "tools", "ffmpeg", "bin", exe),
-        os.path.join(ROOT_DIR, "bin", exe),
-    ]
-    # 非 Windows 上额外找一个不带后缀的版本，方便手工放到 tools/
-    if not is_windows:
-        candidates.append(os.path.join(ROOT_DIR, "tools", "ffmpeg"))
-    for path in candidates:
-        if os.path.isfile(path) and os.access(path, os.X_OK):
-            _FFMPEG["path"] = path
-            return path
-
-    found = shutil.which("ffmpeg")
-    if not found and is_windows:
-        for extra in (r"C:\ffmpeg\bin\ffmpeg.exe",
-                      os.path.expandvars(r"%LOCALAPPDATA%\Microsoft\WinGet\Links\ffmpeg.exe")):
-            if os.path.exists(extra):
-                found = extra
-                break
-    _FFMPEG["path"] = found
-    return found
+_UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+       "(KHTML, like Gecko) Chrome/120.0 Safari/537.36")
+_MIN_FREE = 200 * 1024 * 1024
+_NO_WINDOW = 0x08000000 if os.name == "nt" else 0
+_PART_RE = re.compile(r"\.\d{3}$")
 
 
-def ffmpeg_available() -> bool:
-    return bool(find_ffmpeg())
+class DownloadError(Exception):
+    """下载失败，消息直接给用户看。"""
 
 
-# ------------------------------------------------------------------ 控制
+class DownloadCanceled(Exception):
+    """用户取消。不算失败，保留现场。"""
+
+
+class PlaylistError(DownloadError):
+    """播放列表不可用。"""
+
+
+def _now() -> str:
+    return time.strftime("%Y-%m-%d %H:%M:%S")
+
+
+# ---------------------------------------------------------------- 控制容器
 class TaskControl:
-    """下载任务的控制与进度容器（线程安全）。"""
+    """任务进度与控制容器（线程安全）。
+
+    UI 与 task_manager 按 snapshot() 的字段读进度，暂停/取消用两个 Event 传递。
+    """
+
+    _SPEED_ALPHA = 0.35
 
     def __init__(self, task_id: str, meta: dict = None):
         self.id = task_id
         self.meta = dict(meta or {})
         self.pause_event = threading.Event()
-        self.pause_event.set()          # set = 运行中
+        self.pause_event.set()
         self.stop_event = threading.Event()
         self._lock = threading.RLock()
+
         self.status = "queued"
         self.progress = 0.0
         self.total_bytes = 0
@@ -95,25 +86,32 @@ class TaskControl:
         self.started_at = ""
         self.finished_at = ""
         self.retries = 0
-        self.phase = "idle"          # idle / direct / segments / merging
-        self._last_bytes = 0
-        self._last_time = time.time()
+        self.phase = "idle"
+        self.connections = 0
+        self.resume_bytes = 0
+
+        self._speed_bytes = 0
+        self._speed_time = time.time()
         self._listeners = []
 
-    # -------------------------------------------------------- 监听
     def add_listener(self, callback):
         self._listeners.append(callback)
 
     def _notify(self):
+        if not self._listeners:
+            return
+        snapshot = self.snapshot()
         for callback in list(self._listeners):
             try:
-                callback(self)
-            except Exception:
+                callback(snapshot)
+            except Exception:  # noqa: BLE001
                 pass
 
-    # -------------------------------------------------------- 状态
     def snapshot(self) -> dict:
         with self._lock:
+            speed = self.speed
+            remaining = max(0, (self.total_bytes or 0) - (self.done_bytes or 0))
+            eta = int(remaining / speed) if speed > 0 and remaining else 0
             return {
                 "id": self.id,
                 "status": self.status,
@@ -122,7 +120,11 @@ class TaskControl:
                 "done_bytes": self.done_bytes,
                 "segments_total": self.segments_total,
                 "segments_done": self.segments_done,
-                "speed": self.speed,
+                "speed": round(speed, 1),
+                "eta": eta,
+                "phase": self.phase,
+                "connections": self.connections,
+                "resume_bytes": self.resume_bytes,
                 "message": self.message,
                 "error": self.error,
                 "save_path": self.save_path,
@@ -138,42 +140,37 @@ class TaskControl:
         self._notify()
 
     def update_bytes(self, delta: int):
-        if delta <= 0:
+        if not delta:
             return
+        now = time.time()
         with self._lock:
-            self.done_bytes += delta
-            now = time.time()
-            elapsed = now - self._last_time
-            if elapsed >= 0.5:
-                self.speed = (self.done_bytes - self._last_bytes) / elapsed
-                self._last_bytes = self.done_bytes
-                self._last_time = now
-                # 只在直链下载阶段用字节估算进度。
-                # HLS 分片阶段由 update_segments 按分片数算，合并阶段固定 92%，
-                # 若这里也改 progress，字节估算一旦偏高就会把进度顶到 99% 再被打回 92%，
-                # 看起来就是"进度条时不时跳到 100%"。
-                if self.phase == "direct" and self.total_bytes > 0:
-                    self.progress = min(99.5, self.done_bytes * 100.0 / self.total_bytes)
+            self.done_bytes += int(delta)
+            span = now - self._speed_time
+            if span >= 0.4:
+                instant = (self.done_bytes - self._speed_bytes) / span
+                if self.speed <= 0:
+                    self.speed = instant
+                else:
+                    self.speed = self.speed * (1 - self._SPEED_ALPHA) + instant * self._SPEED_ALPHA
+                self._speed_bytes = self.done_bytes
+                self._speed_time = now
+            if self.total_bytes > 0:
+                self.progress = min(99.5, self.done_bytes * 100.0 / self.total_bytes)
         self._notify()
 
     def update_segments(self, done: int, total: int):
         with self._lock:
-            self.segments_done = done
-            self.segments_total = total
-            if total and self.phase != "direct":
-                # 分片阶段只占 90%，合并阶段留 10%
-                self.progress = min(90.0, done * 90.0 / total)
+            self.segments_done = int(done)
+            self.segments_total = int(total)
         self._notify()
 
-    # -------------------------------------------------------- 控制
     def pause(self):
         self.pause_event.clear()
-        self.set(status="paused", message="已暂停")
+        self.set(status="paused", message="已暂停", speed=0)
 
     def resume(self):
         self.pause_event.set()
-        if self.status == "paused":
-            self.set(status="running", message="继续下载")
+        self.set(status="running", message="继续下载")
 
     def is_paused(self) -> bool:
         return not self.pause_event.is_set()
@@ -181,588 +178,675 @@ class TaskControl:
     def cancel(self):
         self.stop_event.set()
         self.pause_event.set()
-        self.set(status="canceled", message="已取消")
 
     def wait_if_paused(self) -> bool:
-        """阻塞直到恢复；返回 False 表示需要中止。"""
-        while not self.pause_event.wait(timeout=0.5):
+        while not self.pause_event.is_set():
             if self.stop_event.is_set():
                 return False
+            self.pause_event.wait(0.2)
         return not self.stop_event.is_set()
 
+    def check(self):
+        if self.stop_event.is_set():
+            raise DownloadCanceled()
 
-# ------------------------------------------------------------------ 下载器
-class DownloadEngine:
-    def __init__(self, session: requests.Session = None):
-        self.session = session
-        self._local = threading.local()
 
-    # -------------------------------------------------------- 会话
-    @property
-    def http(self) -> requests.Session:
-        """每个线程独立会话，避免连接池争用。"""
-        if self.session is not None:
-            return self.session
-        session = getattr(self._local, "session", None)
-        if session is None:
-            session = build_session(retries=int(config.get("max_retries", 3)))
-            self._local.session = session
-        return session
+# ---------------------------------------------------------------- 上游适配
+class _Source:
+    """上游 BaseDownloader 只认这三个属性。"""
 
-    def _timeout(self):
-        return (int(config.get("request_timeout", 15)), 60)
+    def __init__(self, stream_url: str, headers: dict = None, referer: str = ""):
+        self.stream_url = stream_url
+        self.headers = dict(headers or {})
+        self.referer = referer
 
-    def _headers(self, referer: str = "", extra: dict = None, override: dict = None) -> dict:
-        headers = {"User-Agent": config.get("user_agent")}
-        if referer:
-            headers["Referer"] = referer
-        if extra:
-            headers.update({k: v for k, v in extra.items() if v})
-        if override:
-            headers.update({k: v for k, v in override.items() if v})
-        return headers
 
-    # -------------------------------------------------------- 入口
-    def download(self, control: TaskControl, url: str, anime_name: str, episode_name: str,
-                 referer: str = "", headers: dict = None, ext: str = None) -> str:
-        """执行下载，返回最终文件路径；失败抛异常。"""
-        if not url:
-            raise ValueError("下载地址为空")
+def _prepare_headers(source: _Source) -> dict:
+    headers = dict(source.headers or {})
+    if not headers.get("User-Agent"):
+        headers["User-Agent"] = _UA
+    headers.pop("user-agent", None)
+    if source.referer:
+        headers["Referer"] = source.referer
+    return headers
 
-        control.set(status="running", started_at=time.strftime("%Y-%m-%d %H:%M:%S"),
-                    message="解析下载地址", phase=("segments" if self._is_hls(url) else "direct"))
-        ext = ext or ("mp4" if self._is_hls(url) else guess_ext_from_url(url))
-        target = build_download_path(anime_name, episode_name, ext)
-        # 注意：这里**不**提前建目录。否则任务失败时会在下载目录里留下空文件夹
-        # （用户会看到"没下载过的番剧却有空目录"）。目录在真正要写文件前才创建。
-        control.set(save_path=target)
-        temp_root = os.path.join(config.temp_dir(), sanitize_filename(
-            "%s_%s" % (anime_name, episode_name), 80))
 
+class _SmartDLDownloader(_UpSmartDL):
+    """上游 pySmartDL 适配器，补上进度轮询、暂停与取消。
+
+    上游只调 obj.start() 就返回，进度和暂停都没有接出来；
+    pySmartDL 的分块文件是 <目标>.000/.001…，合计大小就是已下字节。
+    """
+
+    control = None
+    total_hint = 0
+
+    def check_if_exists(self):
+        # 上游这里比对文件长度并 sys.exit，存在性由引擎自己管更安全
+        self._total_size = int(self.total_hint or 0)
+        return False
+
+    def _download(self):
+        from pySmartDL import SmartDL
+
+        path = str(self.path)
+        os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+        threads = max(1, int(config.get("downloader_threads", 4) or 4))
+        obj = SmartDL(self.source.stream_url, path,
+                      request_args={"headers": _prepare_headers(self.source)},
+                      threads=threads, progress_bar=False, verify=False)
+        obj.start(blocking=False)
+        total = int(getattr(obj, "filesize", 0) or 0)
+        self.control.set(total_bytes=total, connections=threads, phase="direct",
+                         message="多线程下载中（%d 线程）" % threads)
+        sent = 0
+        paused = False
+        while not obj.isFinished():
+            if self.control.stop_event.is_set():
+                obj.stop()
+                _clean_parts(path)
+                raise DownloadCanceled()
+            if self.control.is_paused():
+                if not paused:
+                    obj.pause()
+                    paused = True
+                    self.control.set(speed=0, message="已暂停")
+                time.sleep(0.2)
+                continue
+            if paused:
+                obj.unpause()
+                paused = False
+                self.control.set(message="继续下载")
+            current = _parts_size(path)
+            if current > sent:
+                self.control.update_bytes(current - sent)
+                sent = current
+            time.sleep(0.25)
+        errors = obj.get_errors() or []
+        if errors or not obj.isSuccessful():
+            _clean_parts(path)
+            reason = str(errors[0]) if errors else "上游下载器未成功"
+            raise DownloadError("下载中断：%s" % reason)
+        self.control.update_bytes(max(0, os.path.getsize(path) - sent))
+
+
+class _RangedHTTPDownloader(_UpHTTP):
+    """上游 HTTPDownloader，补上进度、暂停与取消检查。
+
+    上游按 Range 逐段写同一个文件，进度回调只加固定 chunk 大小，不准；
+    这里直接看文件长度。
+    """
+
+    control = None
+    total_hint = 0
+    _sent = 0
+
+    def check_if_exists(self):
+        self._total_size = int(self.total_hint or 0)
+        return False
+
+    def report_chunk_downloaded(self):
+        if self.control is not None:
+            if not self.control.wait_if_paused():
+                raise DownloadCanceled()
         try:
-            if self._is_hls(url):
-                result = self._download_hls(control, url, target, temp_root, referer, headers, ext)
-            else:
-                result = self._download_direct(control, url, target, referer, headers)
-            if result:
-                # 合并阶段可能改变输出后缀（例如无 ffmpeg 时 ts 直接落地）
-                control.set(save_path=result)
-                control.set(status="completed", progress=100.0, message="下载完成",
-                            finished_at=time.strftime("%Y-%m-%d %H:%M:%S"), speed=0)
-                try:
-                    size = os.path.getsize(result)
-                    control.total_bytes = size
-                    control.done_bytes = size
-                except OSError:
-                    pass
-            return result
-        except _Canceled:
-            control.set(status="canceled", message="已取消",
-                        finished_at=time.strftime("%Y-%m-%d %H:%M:%S"))
-            return ""
-        except Exception as exc:  # noqa: BLE001
-            logger.error("下载失败 %s %s: %s", anime_name, episode_name, exc)
-            control.set(status="failed", error=str(exc), message="下载失败: %s" % exc,
-                        finished_at=time.strftime("%Y-%m-%d %H:%M:%S"))
-            raise
-        finally:
-            if not config.get("keep_temp_segments", False):
-                shutil.rmtree(temp_root, ignore_errors=True)
+            size = os.path.getsize(self.path)
+        except OSError:
+            size = 0
+        if size > self._sent and self.control is not None:
+            self.control.update_bytes(size - self._sent)
+        self._sent = max(self._sent, size)
 
-    # -------------------------------------------------------- 判断
-    @staticmethod
-    def _is_hls(url: str) -> bool:
-        return ".m3u8" in (url or "").lower()
 
-    # -------------------------------------------------------- 直链
-    def _download_direct(self, control: TaskControl, url: str, target: str,
-                         referer: str, headers: dict) -> str:
-        part = target + ".part"
-        resume_at = os.path.getsize(part) if os.path.exists(part) else 0
-        request_headers = self._headers(referer, headers)
-        if resume_at:
-            request_headers["Range"] = "bytes=%d-" % resume_at
+class _FfmpegDownloader(_UpExternal):
+    """上游 ExternalDownloader 的 ffmpeg 形态。
 
-        logger.info("开始下载直链: %s -> %s", url, target)
-        with self.http.get(url, headers=request_headers, stream=True, timeout=self._timeout(),
-                           verify=bool(config.get("verify_ssl", False)), allow_redirects=True) as resp:
-            if resp.status_code == 416 and resume_at:
-                os.replace(part, target)
-                return target
-            resp.raise_for_status()
-            if resp.status_code == 206:
-                total = resume_at + int(resp.headers.get("Content-Length") or 0)
-            else:
-                resume_at = 0
-                total = int(resp.headers.get("Content-Length") or 0)
-            control.set(total_bytes=total, message="下载中 %s" % human_size(total))
+    上游 _download 只有 Popen().wait()，没有进度也不能停，所以这里重写：
+    解析 ffmpeg -progress 的 total_size / out_time，按播放时长换算百分比。
+    """
 
-            chunk_size = int(config.get("chunk_size", 262144))
-            mode = "ab" if resume_at else "wb"
-            ensure_parent_dir(target)      # 真正写文件时才建目录
-            with open(part, mode) as fh:
-                for chunk in resp.iter_content(chunk_size=chunk_size):
-                    if control.stop_event.is_set():
-                        raise _Canceled()
-                    if not control.wait_if_paused():
-                        raise _Canceled()
-                    if chunk:
-                        fh.write(chunk)
-                        control.update_bytes(len(chunk))
+    control = None
+    duration = 0.0          # 秒，0 表示未知
+    _paused = False
 
-        if control.stop_event.is_set():
-            raise _Canceled()
-        final = self._finalize(part, target, control)
-        return final
-
-    # -------------------------------------------------------- HLS
-    def _download_hls(self, control: TaskControl, url: str, target: str, temp_root: str,
-                      referer: str, headers: dict, ext: str) -> str:
-        os.makedirs(temp_root, exist_ok=True)
-        playlist, final_url = self._load_playlist(url, referer, headers)
-        control.set(message="共 %d 个分片" % len(playlist.segments) if playlist.segments else "解析播放列表")
-
-        segments = playlist.segments
-        if not segments:
-            raise ValueError("播放列表中没有分片")
-
-        key_cache = {}
-        total_segments = len(segments)
-        control.update_segments(0, total_segments)
-
-        # 预估总大小（按前若干分片均值推算）
-        sample = segments[: min(len(segments), 12)]
-        if sample:
-            estimated = sum(int(seg.duration or 4) for seg in sample)
-            if estimated:
-                per_second = 100 * 1024  # 约 800kbps
-                total_seconds = sum(int(seg.duration or 4) for seg in segments)
-                control.set(total_bytes=int(total_seconds * per_second))
-
-        results = {}
-        done = [0]
-        failed = []
-        lock = threading.RLock()
-        workers = max(1, min(int(config.get("segment_threads", 8)), total_segments))
-        max_retries = int(config.get("max_retries", 3))
-
-        def fetch(index: int, segment, extra_headers: dict = None) -> bool:
-            if control.stop_event.is_set():
-                return False
-            if not control.wait_if_paused():
-                return False
-            seg_path = os.path.join(temp_root, "seg_%05d.ts" % index)
-            if os.path.exists(seg_path) and os.path.getsize(seg_path) > 0:
-                with lock:
-                    results[index] = seg_path
-                return True
-            seg_url = segment.absolute_uri or urljoin(final_url, segment.uri)
-            for attempt in range(max_retries + 1):
-                if control.stop_event.is_set():
-                    return False
-                try:
-                    data = self._fetch_segment_bytes(
-                        seg_url, referer, headers, extra_headers, control)
-                    if segment.key and getattr(segment.key, "method", None) == "AES-128":
-                        data = self._decrypt(segment, data, key_cache, final_url, referer, headers)
-                    # 每次写分片前都确保目录在：临时目录可能被「清理临时分片」、
-                    # 「清除用户配置」或启动清理删掉，而任务还在跑，
-                    # 之前只在开始时建一次目录，于是出现 Errno 2 一直重试直到失败
-                    os.makedirs(temp_root, exist_ok=True)
-                    with open(seg_path, "wb") as fh:
-                        fh.write(data)
-                    control.update_bytes(len(data))
-                    with lock:
-                        results[index] = seg_path
-                    return True
-                except _Canceled:
-                    return False
-                except Exception as exc:  # noqa: BLE001
-                    control.retries = attempt + 1
-                    if attempt >= max_retries:
-                        logger.warning("分片下载失败 (%s/%s): %s", index + 1, total_segments, exc)
-                        return False
-                    time.sleep(min(2.0 * (attempt + 1), 5.0))
-            return False
-
-        def run_pass(indexes, extra_headers=None, label=""):
-            """跑一轮下载；返回失败的下标。"""
-            todo = list(indexes)
-            if not todo:
-                return []
-            still = []
-            with ThreadPoolExecutor(max_workers=workers) as pool:
-                futures = {pool.submit(fetch, idx, segments[idx], extra_headers): idx
-                           for idx in todo}
-                for future in as_completed(futures):
-                    index = futures[future]
+    def _download(self):
+        binary = find_ffmpeg()
+        if not binary:
+            raise DownloadError("没找到 ffmpeg，m3u8 需要它；请安装 ffmpeg 或把它放进 tools/ffmpeg")
+        target = str(self.path)
+        tmp = target + ".part"
+        headers = _prepare_headers(self.source)
+        header_text = "".join("%s: %s\r\n" % (k, v) for k, v in headers.items())
+        while True:
+            cmd = [binary, "-y", "-nostdin", "-loglevel", "error",
+                   "-progress", "pipe:1", "-nostats"]
+            if header_text:
+                cmd += ["-headers", header_text]
+            cmd += ["-protocol_whitelist", "file,http,https,tcp,tls,crypto",
+                    "-reconnect", "1", "-reconnect_streamed", "1",
+                    "-reconnect_delay_max", "5",
+                    "-i", self.source.stream_url,
+                    "-c", "copy", "-bsf:a", "aac_adtstoasc",
+                    "-movflags", "+faststart", "-f", "mp4", tmp]
+            proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL,
+                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                    creationflags=_NO_WINDOW, text=True,
+                                    encoding="utf-8", errors="replace")
+            sent = 0
+            tail = []
+            stopped = None
+            for line in proc.stdout:
+                line = line.strip()
+                if line.startswith("total_size="):
                     try:
-                        ok = future.result()
-                    except Exception:
-                        ok = False
-                    with lock:
-                        if ok:
-                            done[0] += 1
-                        else:
-                            still.append(index)
-                        control.update_segments(done[0], total_segments)
-                        control.set(message="%s分片 %d/%d" % (label, done[0], total_segments))
-                    if control.stop_event.is_set():
-                        break
-            return sorted(still)
-
-        failed = run_pass(range(total_segments))
-
-        # 第二轮：补下载失败的分片，带上 Referer/Origin（有些 CDN 对无来源的请求返回 404）
-        if failed and not control.stop_event.is_set():
-            origin = ""
-            try:
-                from urllib.parse import urlparse
-                parts = urlparse(final_url)
-                origin = "%s://%s/" % (parts.scheme, parts.netloc)
-            except Exception:
-                origin = ""
-            logger.info("补下载 %d 个失败分片（带 Referer/Origin 重试）", len(failed))
-            failed = run_pass(failed, {"Referer": origin, "Origin": origin.rstrip("/")}, label="补下 ")
-
-        if control.stop_event.is_set():
-            raise _Canceled()
-
-        missing = total_segments - len(results)
-        if missing:
-            # 资源站的 CDN 常有少量缺片，缺太多才判失败；少量缺失照样出片（播放时会跳一下）
-            ratio = missing / float(total_segments)
-            if ratio > 0.05:
-                raise RuntimeError("分片缺失 %d/%d（超过 5%%）" % (missing, total_segments))
-            gaps = [i for i in range(total_segments) if i not in results]
-            control.meta["missing_segments"] = gaps
-            control.meta["missing_ratio"] = round(ratio * 100, 2)
-            logger.warning("有 %d/%d 个分片缺失（%.1f%%）：%s",
-                           missing, total_segments, ratio * 100,
-                           "、".join(str(i) for i in gaps[:12]))
-            control.set(message="缺失 %d 个分片，继续合并" % missing)
-
-        control.set(progress=92.0, message="合并分片", phase="merging")
-        # 只按已下载到的分片顺序合并（缺片时不能按下标全量取，否则 KeyError）
-        ordered = [results[index] for index in sorted(results)]
-        if not ordered:
-            raise RuntimeError("没有任何分片下载成功")
-        return self._merge_segments(control, ordered, target, temp_root, ext, referer)
-
-    def _fetch_segment_bytes(self, seg_url: str, referer: str, headers: dict,
-                             extra_headers: dict, control) -> bytes:
-        """下载一个分片。
-
-        正常站点：一次 GET 读完（快路径）。
-
-        有限速的站点：有些 CDN 会对**每个连接**在传输一定量后断开
-        （实测 2rk 的 /video/ 路径：分片声明 6MB，每个连接只给 ~65KB 就断，
-        而同一站的 HTML 页面完整返回）。这时普通 GET 会抛 IncompleteRead。
-
-        对这种站点改走**分块 Range**：主动按 64KB 逐块请求，每块都完整返回，
-        实测比「等断流再用 Range 续传」快 3 倍多（139 KB/s vs 41 KB/s），
-        因为不用每轮都等一次连接超时。
-
-        策略：先探一块 64KB，若服务器返回 206 且总长很大（说明确实按连接限速），
-        就直接切到分块模式把剩余部分一次拿完；否则退回普通读取。
-        """
-        req_headers = self._headers(referer, headers, extra_headers)
-        verify = bool(config.get("verify_ssl", False))
-        chunk_size = int(config.get("segment_range_chunk", 65536))
-
-        # ---- 探测：第一块用 Range 请求，顺便拿到总长度 ----
-        probe_headers = dict(req_headers)
-        probe_headers["Range"] = "bytes=0-%d" % (chunk_size - 1)
-        probe = self.http.get(seg_url, headers=probe_headers, timeout=self._timeout(),
-                              verify=verify, stream=True)
-        status = probe.status_code
-        content_range = probe.headers.get("Content-Range") or ""
-        first = self._read_stream(probe, control)
-        total = None
-        m = re.search(r"/(\d+)\s*$", content_range)
-        if m:
-            try:
-                total = int(m.group(1))
-            except ValueError:
-                total = None
-        if total is None:
-            cl = probe.headers.get("Content-Length")
-            try:
-                total = int(cl) if cl else None
-            except (TypeError, ValueError):
-                total = None
-
-        # 服务器不支持 Range（返回 200 而非 206）→ 就是普通读取，直接返回
-        if status != 206:
-            return first
-
-        buf = bytearray(first)
-        # 小分片（一次就够）或服务器没给总长 → 不再分块
-        if total is None or len(buf) >= total:
-            return bytes(buf)
-
-        # ---- 分块续取 ----
-        rounds = 0
-        max_rounds = int(config.get("segment_range_max_rounds", 2000))
-        misses = 0
-        while len(buf) < total and rounds < max_rounds:
-            rounds += 1
-            start = len(buf)
-            end = min(start + chunk_size - 1, total - 1)
-            hdrs = dict(req_headers)
-            hdrs["Range"] = "bytes=%d-%d" % (start, end)
-            try:
-                resp = self.http.get(seg_url, headers=hdrs, timeout=self._timeout(),
-                                     verify=verify, stream=True)
-                if resp.status_code not in (200, 206):
+                        size = int(line.split("=", 1)[1])
+                    except ValueError:
+                        continue
+                    if size > sent:
+                        self.control.update_bytes(size - sent)
+                        sent = size
+                elif line.startswith("out_time_us="):
+                    try:
+                        seconds = int(line.split("=", 1)[1]) / 1_000_000
+                    except ValueError:
+                        continue
+                    if self.duration > 0:
+                        self.control.set(
+                            progress=min(99.5, seconds * 100.0 / self.duration),
+                            message="已拉流 %s / %s" % (_mmss(seconds), _mmss(self.duration)))
+                elif line.startswith("out_time="):
+                    pass
+                if self.control.stop_event.is_set():
+                    stopped = "cancel"
                     break
-                data = self._read_stream(resp, control)
-            except _Canceled:
-                raise
-            except Exception:  # noqa: BLE001
-                misses += 1
-                if misses > 3:
+                if self.control.is_paused():
+                    stopped = "pause"
                     break
+            if stopped:
+                _kill(proc)
+                try:
+                    tail = (proc.stderr.read() or "").strip().splitlines()[-6:]
+                except Exception:  # noqa: BLE001
+                    tail = []
+                if stopped == "cancel":
+                    _remove(tmp)
+                    raise DownloadCanceled()
+                self._paused = True
+                self.control.set(speed=0, message="已暂停（继续时从头部重新拉流）")
+                while self.control.is_paused():
+                    if self.control.stop_event.is_set():
+                        _remove(tmp)
+                        raise DownloadCanceled()
+                    time.sleep(0.3)
+                # ffmpeg 不能从中间续传：计数归零，进度条不要从旧值倒退回 0 让人以为出错
+                self.control.set(progress=0, done_bytes=0, total_bytes=0, speed=0,
+                                 message="继续拉流（ffmpeg 不支持断点续传，从头开始）")
+                _remove(tmp)
                 continue
-            if not data:
-                misses += 1
-                if misses > 3:
-                    break
-                continue
-            misses = 0
-            buf.extend(data)
-        if len(buf) < total:
-            logger.warning("分块续传未取满（%d/%d 字节）", len(buf), total)
-        return bytes(buf)
+            code = proc.wait()
+            err = (proc.stderr.read() or "").strip()
+            if code != 0:
+                _remove(tmp)
+                detail = " / ".join(err.splitlines()[-3:]) or ("ffmpeg 退出码 %d" % code)
+                raise DownloadError("ffmpeg 拉流失败：%s" % detail[:240])
+            if not os.path.exists(tmp) or os.path.getsize(tmp) < 1024:
+                _remove(tmp)
+                raise DownloadError("ffmpeg 没有产出可用的视频文件")
+            os.replace(tmp, target)
+            self.control.set(progress=99.5)
+            return
 
-    def _read_stream(self, resp, control) -> bytes:
-        """直读响应体，连接被掐断时保留已收到的部分。
 
-        不能用 ``resp.iter_content()``：它内部会先缓冲，断流时缓冲里的数据
-        会随 ChunkedEncodingError 一起丢掉（实测服务端已发 65KB 却一个字节都没交出来）。
-        ``raw.stream()`` 逐块直读，断流前收到的都在手里。
-        """
-        out = bytearray()
+def _kill(proc):
+    try:
+        proc.terminate()
+        proc.wait(timeout=5)
+    except Exception:  # noqa: BLE001
         try:
-            for chunk in resp.raw.stream(32768, decode_content=False):
-                if control.stop_event.is_set():
-                    raise _Canceled()
-                if chunk:
-                    out.extend(chunk)
-        except _Canceled:
-            raise
-        except Exception as exc:  # noqa: BLE001
-            salvage = self._salvage_partial(exc)
-            if salvage:
-                out.extend(salvage)
-        finally:
-            try:
-                resp.close()
-            except Exception:  # noqa: BLE001
-                pass
-        return bytes(out)
-
-    @staticmethod
-    def _salvage_partial(exc) -> bytes:
-        """从 IncompleteRead / ChunkedEncodingError 里取出已收到的部分数据。
-
-        这些异常会把部分内容带在参数里（IncompleteRead.partial），
-        取出来就能少一次 Range 往返。
-        """
-        for obj in (exc, getattr(exc, "args", [None])[0] if exc.args else None):
-            if obj is None:
-                continue
-            partial = getattr(obj, "partial", None)
-            if isinstance(partial, (bytes, bytearray)) and partial:
-                return bytes(partial)
-        # ChunkedEncodingError 包装时数据在 args[0].args[0].partial
-        try:
-            inner = exc.args[0]
-            inner2 = getattr(inner, "args", (None,))[0]
-            partial = getattr(inner2, "partial", None)
-            if isinstance(partial, (bytes, bytearray)) and partial:
-                return bytes(partial)
+            proc.kill()
         except Exception:  # noqa: BLE001
             pass
-        return b""
 
-    # -------------------------------------------------------- 播放列表
-    def _load_playlist(self, url: str, referer: str, headers: dict):
-        resp = self.http.get(url, headers=self._headers(referer, headers),
-                             timeout=self._timeout(),
-                             verify=bool(config.get("verify_ssl", False)))
-        resp.raise_for_status()
-        text = resp.text
-        playlist = m3u8.loads(text, uri=url)
-        if playlist.is_variant:
-            variants = [p for p in playlist.playlists if p.uri]
-            if not variants:
-                raise ValueError("主播放列表中没有可用的清晰度")
-            variants.sort(key=lambda p: (p.stream_info.bandwidth or 0), reverse=True)
-            best = variants[0]
-            best_url = urljoin(url, best.uri)
-            logger.info("选择清晰度: %s", getattr(best.stream_info, "resolution", None) or best.stream_info.bandwidth)
-            return self._load_playlist(best_url, referer, headers)
-        return playlist, url
 
-    # -------------------------------------------------------- 解密
-    def _decrypt(self, segment, data: bytes, key_cache: dict, base_url: str,
-                 referer: str, headers: dict) -> bytes:
-        from Crypto.Cipher import AES
+def _remove(path):
+    try:
+        if os.path.exists(path):
+            os.remove(path)
+    except OSError:
+        pass
 
-        key_uri = segment.key.absolute_uri or urljoin(base_url, segment.key.uri)
-        key = key_cache.get(key_uri)
-        if key is None:
-            resp = self.http.get(key_uri, headers=self._headers(referer, headers),
-                                 timeout=self._timeout(),
-                                 verify=bool(config.get("verify_ssl", False)))
-            resp.raise_for_status()
-            key = resp.content
-            key_cache[key_uri] = key
-        iv = segment.key.iv
-        if iv:
-            iv_bytes = bytes.fromhex(iv.replace("0x", "").replace("0X", ""))
-        else:
-            iv_bytes = (segment.media_sequence or 0).to_bytes(16, "big")
-        cipher = AES.new(key, AES.MODE_CBC, iv_bytes)
-        decrypted = cipher.decrypt(data)
-        if decrypted:
-            pad = decrypted[-1]
-            if 1 <= pad <= 16 and decrypted.endswith(bytes([pad]) * pad):
-                decrypted = decrypted[:-pad]
-        return decrypted
 
-    # -------------------------------------------------------- 合并
-    def _merge_segments(self, control: TaskControl, segment_paths, target: str,
-                        temp_root: str, ext: str, referer: str) -> str:
-        """优先 ffmpeg 转封装；否则对 ts 直接字节拼接。"""
-        want_ffmpeg = bool(config.get("remux_to_mp4", True)) and (ext == "mp4" or config.get("delete_ts_after_remux", True))
-        ffmpeg = find_ffmpeg() if want_ffmpeg else None
+def _mmss(seconds: float) -> str:
+    seconds = max(0, int(seconds))
+    return "%02d:%02d" % (seconds // 60, seconds % 60)
 
-        # 输出目录必须先建好：ffmpeg 不会自己创建父目录，缺了会直接
-        # 报 "Error opening output ...: No such file or directory"（退出码 254），
-        # 然后白白退回到 .ts 拼接。Windows 上因为目录常常已存在没暴露，
-        # 全新环境的 Docker 卷必然踩到（实测踩过）。
-        ensure_parent_dir(target)
-        ffmpeg_failed = None
 
-        if ffmpeg:
-            list_file = os.path.join(temp_root, "concat.txt")
-            with open(list_file, "w", encoding="utf-8") as fh:
-                for path in segment_paths:
-                    fh.write("file '%s'\n" % os.path.abspath(path).replace("\\", "/"))
-            output = target if ext == "mp4" else target
-            cmd = [ffmpeg, "-y", "-hide_banner", "-loglevel", "error",
-                   "-f", "concat", "-safe", "0", "-i", list_file,
-                   "-c", "copy"]
-            if ext == "mp4":
-                cmd += ["-bsf:a", "aac_adtstoasc", "-movflags", "+faststart"]
-            cmd.append(output)
-            logger.info("使用 ffmpeg 合并 %d 个分片 -> %s", len(segment_paths), output)
-            try:
-                proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                                      timeout=3600)
-                if proc.returncode == 0 and os.path.exists(output) and os.path.getsize(output) > 1024:
-                    control.set(progress=99.0, message="转封装完成")
-                    return output
-                ffmpeg_failed = proc.stderr.decode("utf-8", "ignore")[-400:]
-                logger.warning("ffmpeg 合并失败(退出码 %s)，改用直接拼接: %s",
-                               proc.returncode, ffmpeg_failed)
-            except Exception as exc:  # noqa: BLE001
-                ffmpeg_failed = str(exc)
-                logger.warning("ffmpeg 调用异常，改用直接拼接: %s", exc)
-
-        # 回退：直接拼接（ts 拼接后仍是可播放的 ts 流）
-        if ext == "mp4":
-            target = os.path.splitext(target)[0] + ".ts"
-            # 分清「没装 ffmpeg」和「ffmpeg 跑了但失败」——原来的提示一律写
-            # 「未找到 ffmpeg」，会把「转封装失败」误导成「环境缺依赖」，很难排查。
-            if ffmpeg_failed is not None:
-                logger.warning("转封装失败，输出为 .ts 文件: %s（原因见上面的 ffmpeg 输出）", target)
-            else:
-                logger.warning("未使用 ffmpeg（未安装或已关闭转封装），输出为 .ts 文件: %s", target)
-        ensure_parent_dir(target)
-        part = target + ".part"
-        with open(part, "wb") as out:
-            for index, path in enumerate(segment_paths):
-                if control.stop_event.is_set():
-                    raise _Canceled()
-                with open(path, "rb") as fh:
-                    shutil.copyfileobj(fh, out, 1024 * 1024)
-                control.set(progress=92.0 + 7.0 * (index + 1) / len(segment_paths),
-                            message="拼接分片 %d/%d" % (index + 1, len(segment_paths)))
-        return self._finalize(part, target, control)
-
-    @staticmethod
-    def clean_orphan_files() -> dict:
-        """清理下载目录里的无用残留文件。
-
-        1. 同名视频已有 .mp4 时，遗留的 .ts 视为旧的落盘产物（早期没装 ffmpeg 时生成），删掉；
-        2. 空的 .part 断点文件删掉；
-        3. 删除因此变空的目录。
-        """
-        import glob
-        base = config.download_dir()
-        if not os.path.isdir(base):
-            return {"ts": 0, "part": 0, "freed": 0}
-        removed_ts, removed_part, freed = 0, 0, 0
-        videos = (".mp4", ".mkv", ".m4v", ".avi", ".webm", ".mov")
-        for root, _dirs, files in os.walk(base):
-            if os.path.basename(root) == ".tmp":
-                continue
-            names = {os.path.splitext(f)[0].lower(): f for f in files}
-            for filename in files:
-                full = os.path.join(root, filename)
-                stem, ext = os.path.splitext(filename)
-                low_ext = ext.lower()
+def _parts_size(path: str) -> int:
+    total = 0
+    folder = os.path.dirname(path) or "."
+    prefix = os.path.basename(path) + "."
+    try:
+        for name in os.listdir(folder):
+            if name.startswith(prefix) and _PART_RE.search(name):
                 try:
-                    size = os.path.getsize(full)
+                    total += os.path.getsize(os.path.join(folder, name))
                 except OSError:
-                    continue
-                if low_ext == ".ts" and any(
-                        os.path.exists(os.path.join(root, stem + v)) for v in videos):
-                    # 已有 mp4 等成品，这个 ts 是旧的中间产物
-                    try:
-                        os.remove(full)
-                        removed_ts += 1
-                        freed += size
-                        logger.info("已删除旧的 ts 产物：%s", full)
-                    except OSError:
-                        pass
-                elif low_ext == ".part" and size == 0:
-                    try:
-                        os.remove(full)
-                        removed_part += 1
-                        logger.info("已删除空的断点文件：%s", full)
-                    except OSError:
-                        pass
-        # 清掉因此变空的目录
-        for root, _dirs, files in os.walk(base, topdown=False):
-            if os.path.abspath(root) == os.path.abspath(base) or os.path.basename(root) == ".tmp":
-                continue
-            try:
-                if not os.listdir(root):
-                    os.rmdir(root)
-            except OSError:
-                continue
-        return {"ts": removed_ts, "part": removed_part, "freed": freed}
+                    pass
+    except OSError:
+        pass
+    return total
 
-    # -------------------------------------------------------- 收尾
-    def _finalize(self, part: str, target: str, control: TaskControl) -> str:
-        if not os.path.exists(part):
-            raise RuntimeError("临时文件不存在，下载可能被中断")
-        size = os.path.getsize(part)
-        if size <= 0:
-            raise RuntimeError("下载文件为空")
-        if os.path.exists(target):
-            os.remove(target)
-        os.replace(part, target)
-        if bool(config.get("verify_video", True)) and size < 1024 * 20:
-            logger.warning("输出文件偏小(%s)，可能不完整: %s", human_size(size), target)
-        control.set(total_bytes=size, done_bytes=size, progress=100.0,
-                    message="完成 %s" % human_size(size))
+
+def _clean_parts(path: str):
+    folder = os.path.dirname(path) or "."
+    prefix = os.path.basename(path) + "."
+    try:
+        for name in os.listdir(folder):
+            if name.startswith(prefix) and _PART_RE.search(name):
+                _remove(os.path.join(folder, name))
+    except OSError:
+        pass
+
+
+# ---------------------------------------------------------------- 引擎
+class DownloadEngine:
+    """一个任务从 URL 到落地文件的流程：探测 → 交给上游下载器 → 收尾。"""
+
+    def __init__(self, session=None):
+        self._session = session
+
+    @property
+    def http(self):
+        return self._session or requests
+
+    # ---------------------------------------------------------------- 入口
+    def download(self, control: TaskControl, url: str, anime_name: str, episode_name: str,
+                 referer: str = "", headers: dict = None, ext: str = None,
+                 candidates=None) -> str:
+        if not url:
+            raise DownloadError("下载地址为空")
+
+        if url.lower().startswith("magnet:"):
+            logger.info("开始下载（磁力）：%s %s，候选 %d 条",
+                        anime_name, episode_name, len(candidates or []))
+            return self._run_torrent(control, url, anime_name, episode_name,
+                                     candidates=candidates)
+
+        control.set(status="running", started_at=_now(), message="探测下载地址",
+                    phase="probing", error="", retries=0, progress=0.0,
+                    done_bytes=0, total_bytes=0, speed=0)
+        try:
+            info = self._probe(url, referer, headers)
+            if info["is_html"]:
+                raise DownloadError("地址返回的是网页而不是视频（可能需要登录或防盗链），"
+                                    "换一个源或稍后重试")
+            if ext:
+                suffix = ext
+            elif info["is_m3u8"]:
+                suffix = "mp4"
+            else:
+                suffix = guess_ext_from_url(info["final_url"] or url) or "mp4"
+
+            target = build_download_path(anime_name, episode_name, suffix)
+            existing = resolve_existing_path(anime_name, episode_name)
+            if existing and bool(config.get("skip_existing", True)):
+                size = os.path.getsize(existing)
+                if size > 1024:
+                    logger.info("已存在，跳过：%s（%s）", existing, human_size(size))
+                    control.set(save_path=existing, total_bytes=size, done_bytes=size,
+                                progress=100.0, status="completed", message="已存在，跳过",
+                                finished_at=_now(), speed=0)
+                    return existing
+
+            if info["total"]:
+                self._check_space(target, info["total"])
+            control.set(save_path=target)
+
+            source = _Source(info["final_url"] or url, headers, referer)
+            attempts = max(1, int(config.get("max_retries", 3) or 1))
+            last_error = None
+            for attempt in range(1, attempts + 1):
+                try:
+                    if attempt > 1:
+                        control.set(retries=attempt - 1,
+                                    message="第 %d 次重试" % (attempt - 1))
+                    if info["is_m3u8"]:
+                        result = self._run_hls(control, source, target)
+                    else:
+                        result = self._run_direct(control, source, info, target)
+                    break
+                except DownloadCanceled:
+                    raise
+                except DownloadError as exc:
+                    last_error = exc
+                    if attempt >= attempts:
+                        raise
+                    logger.warning("下载失败（第 %d/%d 次）：%s", attempt, attempts, exc)
+                    delay = min(15.0, 1.5 * (2 ** (attempt - 1)))
+                    control.set(message="%s；%.1f 秒后重试" % (str(exc)[:80], delay), speed=0)
+                    if not self._sleep(control, delay):
+                        raise DownloadCanceled()
+            else:
+                raise last_error or DownloadError("下载失败")
+
+            if not result or not os.path.exists(result):
+                raise DownloadError("没有产出文件")
+            size = os.path.getsize(result)
+            if size < 1024:
+                raise DownloadError("产出文件异常（只有 %s）" % human_size(size))
+
+            control.set(save_path=result, total_bytes=size, done_bytes=size,
+                        progress=100.0, status="completed", speed=0,
+                        message="下载完成 %s" % human_size(size), finished_at=_now())
+            logger.info("完成：%s %s -> %s（%s）", anime_name, episode_name, result,
+                        human_size(size))
+            return result
+
+        except DownloadCanceled:
+            control.set(status="canceled", message="已取消", speed=0, finished_at=_now())
+            logger.info("取消：%s %s", anime_name, episode_name)
+            return ""
+        except Exception as exc:  # noqa: BLE001
+            message = str(exc) or exc.__class__.__name__
+            control.set(status="failed", error=message,
+                        message="下载失败：%s" % message[:180], speed=0, finished_at=_now())
+            logger.error("下载失败 %s %s：%s", anime_name, episode_name, message)
+            raise
+
+    # ---------------------------------------------------------------- 直链
+    def _run_direct(self, control, source, info, target):
+        backend = str(config.get("downloader", "pySmartDL") or "pySmartDL")
+        control.set(phase="direct")
+        total = int(info.get("total") or 0)
+        path = target.replace("\\", "/")
+        if backend.lower() == "http":
+            span = max(1024 * 1024, total // 4) if total else 0
+            downloader = _RangedHTTPDownloader(source, path, force=True,
+                                               range_size=span or None,
+                                               callback=lambda *a: None)
+            downloader.control = control
+            downloader.total_hint = total
+            control.set(message="Range 分段下载（单连接）")
+        else:
+            downloader = _SmartDLDownloader(source, path, force=True,
+                                            range_size=None,
+                                            callback=lambda *a: None)
+            downloader.control = control
+            downloader.total_hint = total
+        downloader.download()
+
+        size = os.path.getsize(target) if os.path.exists(target) else 0
+        if info["total"] and size < info["total"]:
+            raise DownloadError("文件不完整（%s / %s）" % (human_size(size),
+                                                        human_size(info["total"])))
+        if not size:
+            raise DownloadError("没有拿到数据")
+        _clean_parts(target)
         return target
 
+    # ---------------------------------------------------------------- 磁力链
+    def _run_torrent(self, control, magnet, anime_name, episode_name, candidates=None):
+        """站点只给 magnet 时（subsplease 这类）走 libtorrent 落盘。
 
-class _Canceled(Exception):
-    """内部信号：任务被取消。"""
+        candidates 是同一集其它档位/其它源给出的磁力清单：[{label,url}]；
+        开启 torrent_auto_pick 时先测速再挑，慢的候选不占用下载时间。
+        """
+        from .torrent_client import download_magnet, libtorrent_available
+
+        if not libtorrent_available():
+            raise DownloadError("这个源只提供磁力链，需要先安装 libtorrent："
+                                "python -m pip install libtorrent")
+
+        control.set(status="running", started_at=_now(), phase="torrent",
+                    message="BT 下载：连接种子", error="", retries=0,
+                    progress=0.0, done_bytes=0, total_bytes=0, speed=0)
+
+        existing = resolve_existing_path(anime_name, episode_name)
+        if existing and bool(config.get("skip_existing", True)):
+            size = os.path.getsize(existing)
+            if size > 1024:
+                logger.info("已存在，跳过：%s（%s）", existing, human_size(size))
+                control.set(save_path=existing, total_bytes=size, done_bytes=size,
+                            progress=100.0, status="completed", message="已存在，跳过",
+                            finished_at=_now(), speed=0)
+                return existing
+
+        download_dir = config.get("download_dir") or os.getcwd()
+        work_dir = os.path.join(download_dir, ".tmp", "bt-%d" % int(time.time() * 1000))
+        pool = None
+        probe = 0.0
+        if bool(config.get("torrent_auto_pick", True)) and candidates:
+            pool = [item for item in candidates if item]
+            probe = float(config.get("torrent_probe_seconds", 8) or 8)
+        local = download_magnet(control, magnet, work_dir,
+                                candidates=pool, probe_seconds=probe)
+        name = os.path.basename(local)
+        suffix = (os.path.splitext(name)[1] or ".mkv").lstrip(".").lower()
+        size = os.path.getsize(local)
+        self._check_space(download_dir, size)
+
+        target = build_download_path(anime_name, episode_name, suffix)
+        os.makedirs(os.path.dirname(target) or ".", exist_ok=True)
+        if os.path.exists(target):
+            _remove(target)
+        control.set(message="正在移动到下载目录", phase="post")
+        shutil.move(local, target)
+
+        # 浏览器只认 mp4：mkv 里有 h264/aac 时无转码重封装一份
+        if target.lower().endswith(".mkv") and bool(config.get("remux_to_mp4", True)) \
+                and ffmpeg_available():
+            mp4 = os.path.splitext(target)[0] + ".mp4"
+            control.set(message="重封装为 mp4", phase="post")
+            if self._remux(target, mp4):
+                _remove(target)
+                target = mp4
+
+        shutil.rmtree(work_dir, ignore_errors=True)
+        parent = os.path.dirname(work_dir)
+        try:
+            if parent and not os.listdir(parent):
+                os.rmdir(parent)
+        except OSError:
+            pass
+
+        control.set(save_path=target, total_bytes=os.path.getsize(target),
+                    done_bytes=os.path.getsize(target), progress=100.0, speed=0)
+        return target
+
+    def _remux(self, src, dst):
+        exe = find_ffmpeg()
+        if not exe:
+            return False
+        cmd = [exe, "-y", "-loglevel", "error", "-i", src,
+               "-c", "copy", "-movflags", "+faststart", dst]
+        try:
+            proc = subprocess.run(cmd, creationflags=_NO_WINDOW,
+                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                  timeout=1800)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("重封装失败：%s", exc)
+            return False
+        ok = proc.returncode == 0 and os.path.exists(dst) and os.path.getsize(dst) > 1024
+        if not ok:
+            logger.warning("重封装失败（%s）：%s", proc.returncode,
+                           (proc.stderr or b"").decode("utf-8", "ignore")[:200])
+            _remove(dst)
+        return ok
+
+    # ---------------------------------------------------------------- HLS
+    def _run_hls(self, control, source, target):
+        control.set(phase="segments", message="ffmpeg 拉流中")
+        duration = self._playlist_duration(source.stream_url, source)
+        if not target.lower().endswith(".mp4"):
+            target = os.path.splitext(target)[0] + ".mp4"
+        downloader = _FfmpegDownloader(source, target.replace("\\", "/"), force=True,
+                                       range_size=None, callback=lambda *a: None)
+        downloader.control = control
+        downloader.duration = duration
+        if duration:
+            control.set(message="共 %s，开始拉流" % _mmss(duration))
+        downloader.download()
+        _remove(target + ".part")
+        return target
+
+    # ---------------------------------------------------------------- 探测
+    def _probe(self, url: str, referer: str, headers: dict = None) -> dict:
+        sess = self._session or requests
+        hdrs = dict(headers or {})
+        hdrs.setdefault("User-Agent", _UA)
+        if referer:
+            hdrs.setdefault("Referer", referer)
+        probe_headers = dict(hdrs)
+        probe_headers["Range"] = "bytes=0-2047"
+        try:
+            resp = sess.get(url, headers=probe_headers, stream=True,
+                            timeout=min(15, int(config.get("request_timeout", 15) or 15)),
+                            verify=bool(config.get("verify_ssl", False)))
+        except requests.RequestException as exc:
+            raise DownloadError("连不上源站：%s" % exc.__class__.__name__)
+        with resp:
+            if resp.status_code >= 400:
+                raise DownloadError("源站返回 HTTP %d" % resp.status_code)
+            ctype = (resp.headers.get("Content-Type") or "").lower()
+            head = b""
+            try:
+                for chunk in resp.iter_content(2048):
+                    head = chunk or b""
+                    break
+            except requests.RequestException:
+                head = b""
+            total = 0
+            content_range = resp.headers.get("Content-Range") or ""
+            if "/" in content_range:
+                tail = content_range.rsplit("/", 1)[1].strip()
+                if tail.isdigit():
+                    total = int(tail)
+            if not total and resp.status_code == 200:
+                length = resp.headers.get("Content-Length") or ""
+                if length.isdigit():
+                    total = int(length)
+            final_url = resp.url or url
+
+        sniff = head.lstrip()[:16].lower()
+        is_m3u8 = ("mpegurl" in ctype
+                   or head.lstrip().startswith(b"#EXTM3U")
+                   or ".m3u8" in final_url.split("?")[0].lower())
+        is_html = ("text/html" in ctype
+                   or sniff.startswith(b"<!doctype")
+                   or sniff.startswith(b"<html"))
+        return {"url": url, "final_url": final_url, "total": total,
+                "is_m3u8": is_m3u8, "is_html": is_html, "content_type": ctype}
+
+    def _playlist_duration(self, url: str, source: _Source) -> float:
+        """读 m3u8 算总时长，让 ffmpeg 的进度有分母；失败就返回 0。"""
+        sess = self._session or requests
+        headers = _prepare_headers(source)
+        try:
+            text = self._fetch_playlist(sess, url, headers)
+            for _ in range(4):
+                if "#EXT-X-STREAM-INF" not in text:
+                    break
+                variant = self._best_variant(text, url)
+                if not variant:
+                    return 0.0
+                url = variant
+                text = self._fetch_playlist(sess, url, headers)
+        except Exception:  # noqa: BLE001
+            return 0.0
+        total = 0.0
+        for line in text.splitlines():
+            line = line.strip()
+            if line.startswith("#EXTINF:"):
+                try:
+                    total += float(line.split(":", 1)[1].split(",")[0])
+                except ValueError:
+                    continue
+        return total
+
+    @staticmethod
+    def _fetch_playlist(sess, url, headers) -> str:
+        resp = sess.get(url, headers=headers, timeout=20,
+                        verify=bool(config.get("verify_ssl", False)))
+        if resp.status_code >= 400:
+            raise PlaylistError("播放列表 HTTP %d" % resp.status_code)
+        return resp.text
+
+    @staticmethod
+    def _best_variant(text: str, base_url: str) -> str:
+        best, best_bw = "", -1
+        lines = text.splitlines()
+        for index, line in enumerate(lines):
+            line = line.strip()
+            if not line.startswith("#EXT-X-STREAM-INF"):
+                continue
+            match = re.search(r"BANDWIDTH=(\d+)", line)
+            bandwidth = int(match.group(1)) if match else 0
+            for nxt in lines[index + 1:]:
+                nxt = nxt.strip()
+                if nxt and not nxt.startswith("#"):
+                    if bandwidth > best_bw:
+                        best, best_bw = nxt, bandwidth
+                    break
+        if not best:
+            return ""
+        if best.startswith("http"):
+            return best
+        return requests.compat.urljoin(base_url, best)
+
+    # ---------------------------------------------------------------- 杂项
+    @staticmethod
+    def _check_space(target: str, size: int) -> None:
+        folder = os.path.dirname(os.path.abspath(target)) or "."
+        try:
+            os.makedirs(folder, exist_ok=True)
+            free = shutil.disk_usage(folder).free
+        except OSError:
+            return
+        if free < size + _MIN_FREE:
+            raise DownloadError("磁盘空间不足：需要 %s，可用 %s"
+                                % (human_size(size + _MIN_FREE), human_size(free)))
+
+    @staticmethod
+    def _sleep(control, seconds: float) -> bool:
+        end = time.time() + seconds
+        while time.time() < end:
+            if control.stop_event.is_set():
+                return False
+            time.sleep(0.2)
+        return True
+
+    # ---------------------------------------------------------------- 清理
+    @classmethod
+    def clean_orphan_files(cls) -> dict:
+        """删下载目录里的残片（*.part / *.merging / pySmartDL 的 .000 块）。"""
+        removed = 0
+        freed = 0
+        ts_count = 0
+        part_count = 0
+        folders = [config.download_dir(), config.temp_dir()]
+        for folder in folders:
+            if not folder or not os.path.isdir(folder):
+                continue
+            for root, _dirs, files in os.walk(folder):
+                for name in files:
+                    path = os.path.join(root, name)
+                    suffix = name.lower()
+                    stale = suffix.endswith((".part", ".merging", ".tmp"))
+                    if not stale and _PART_RE.search(name) and name[:-4].endswith((".mp4", ".ts", ".m3u8")):
+                        stale = True
+                    if not stale:
+                        continue
+                    try:
+                        size = os.path.getsize(path)
+                        os.remove(path)
+                    except OSError:
+                        continue
+                    removed += 1
+                    freed += size
+                    if suffix.endswith((".ts", ".m3u8")):
+                        ts_count += 1
+                    else:
+                        part_count += 1
+        if removed:
+            logger.info("清理残片 %d 个，释放 %s", removed, human_size(freed))
+        return {"removed": removed, "freed": freed, "ts": ts_count, "part": part_count}

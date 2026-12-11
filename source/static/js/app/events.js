@@ -418,6 +418,37 @@ function installEvents() {
   }
   $('#btn-task-open-dir').addEventListener('click', openDownloadDir);
 
+  // 分组展开/收起：先量高度再过渡（accordion 例外），箭头靠 CSS rotate 表示状态
+  function toggleGroupBody(group, collapsed) {
+    const body = group.querySelector('.task-group-body');
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      || document.documentElement.dataset.anim === 'off';
+    if (!body || reduce) {
+      group.classList.toggle('collapsed', collapsed);
+      if (body) body.style.height = '';
+      return;
+    }
+    const from = body.getBoundingClientRect().height;
+    group.classList.toggle('collapsed', collapsed);
+    const to = collapsed ? 0 : body.scrollHeight;
+    // 距离越长给的时间越多，但仍在 180–320ms 之间（超出这个区间就是慢动作）
+    const dur = Math.min(320, Math.max(180, Math.round(120 + Math.abs(to - from) * 0.035)));
+    body.style.setProperty('--tg-dur', dur + 'ms');
+    body.style.height = from + 'px';
+    void body.offsetHeight;
+    body.style.height = to + 'px';
+    clearTimeout(body.__toggleTimer);
+    const finish = () => {
+      body.removeEventListener('transitionend', onEnd);
+      if (!collapsed) body.style.height = '';
+    };
+    function onEnd(ev) {
+      if (ev.target === body && ev.propertyName === 'height') finish();
+    }
+    body.addEventListener('transitionend', onEnd);
+    body.__toggleTimer = setTimeout(finish, 420);
+  }
+
   $('#task-list').addEventListener('click', async (e) => {
     // 分组头：展开/收起（状态存在 state 里，刷新不会弹回）
     const toggle = e.target.closest('button[data-group-toggle]');
@@ -426,11 +457,10 @@ function installEvents() {
       const anime = group && group.dataset.anime;
       if (anime) {
         state.collapsedGroups = state.collapsedGroups || {};
-        state.collapsedGroups[anime] = !state.collapsedGroups[anime];
-        group.classList.toggle('collapsed', Boolean(state.collapsedGroups[anime]));
-        toggle.innerHTML =
-          `<i class="bi bi-chevron-${state.collapsedGroups[anime] ? 'right' : 'down'}"></i>`;
-        toggle.title = state.collapsedGroups[anime] ? '展开' : '收起';
+        const collapsed = !state.collapsedGroups[anime];
+        state.collapsedGroups[anime] = collapsed;
+        toggleGroupBody(group, collapsed);
+        toggle.title = collapsed ? '展开' : '收起';
       }
       return;
     }
@@ -777,7 +807,7 @@ function installEvents() {
     await api('/api/logs', 'DELETE');
     $('#log-box').innerHTML = '';
   });
-  $('#log-level').addEventListener('change', refreshLogs);
+  $('#log-level').addEventListener('change', () => refreshLogs(true));
   $('#btn-log-autoscroll').classList.add('active');
   $('#btn-log-autoscroll').addEventListener('click', (e) => {
     e.currentTarget.classList.toggle('active');
