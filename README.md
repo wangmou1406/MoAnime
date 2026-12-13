@@ -3,10 +3,10 @@
 [![CI](https://github.com/wangmou1406/MoAnime/actions/workflows/ci.yml/badge.svg)](https://github.com/wangmou1406/MoAnime/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776ab?logo=python&logoColor=white)](https://www.python.org/)
-[![Version](https://img.shields.io/badge/Version-3.2.2-22c55e)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Version-3.3.0-22c55e)](CHANGELOG.md)
 
 Python + Flask 写的动漫下载软件，全部操作在网页里完成：检索、下载、整理、削字幕。
-动漫源可以在页面上添加、拖拽排序、勾选启用，不用改代码。首次启动内置 13 个实测可用的源（11 个默认启用）。
+动漫源可以在页面上添加、拖拽排序、勾选启用，不用改代码。首次启动内置 7 个实测可用的源（6 个默认启用）。
 
 > ⚠️ 本项目不提供、不托管、不分发任何影视内容。仅用于学习与研究，请遵守当地法律和站点条款。
 > 详见 [免责声明](#免责声明)。
@@ -20,6 +20,8 @@ Python + Flask 写的动漫下载软件，全部操作在网页里完成：检�
 | **多源聚合检索** | 内置源并发检索，结果按番剧分组；同一部番会给出来源、集数、质量分 |
 | **下载** | HLS（m3u8 → 分片 → ffmpeg 转封装 mp4）与直链；支持暂停 / 继续 / 断点续传 / 失败重试 |
 | **番剧库** | 按动漫折叠、逐集预览、在线播放、下载字幕、整部删除 |
+| **视频播放器** | 在线 HLS 与本地文件共用自绘控制条：快捷键、倍速、画质、断点续播、自动连播、弹幕渲染、字幕挂载、画中画、全屏 |
+| **音乐播放器** | 常驻播放条 + 播放队列 + 本地音乐库；顺序 / 单曲 / 随机，支持系统媒体控制 |
 | **整理** | 按命名规则（简洁 / Jellyfin / Emby / Plex / 飞牛）自动归档；按季整理可自定义季目录名 |
 | **去重** | 同一部番同一集有多份时留体积最大的，其余删除 |
 | **集数校验** | 对比 B 站官方集数，看漏了哪几集 |
@@ -28,6 +30,9 @@ Python + Flask 写的动漫下载软件，全部操作在网页里完成：检�
 | **广告体检** | 时长比对 + 画面文字 OCR 两路检测，标记插广告的源并降权 |
 | **速度面板** | 60 秒速度折线图，每行任务显示剩余时间 |
 | **自定义外观** | 深浅主题、配色、背景、标题、动效开关 |
+
+**播放器快捷键**：空格 播放/暂停 · ←/→ 快退前进 5 秒（按住 Shift 10 秒） · J/L ±10 秒 ·
+↑/↓ 音量 · M 静音 · F 全屏 · P 画中画 · N 下一集 · C 字幕 · D 弹幕 · `<` `>` 倍速。
 
 > 弹幕默认从 B 站抓。想覆盖爱奇艺、腾讯、优酷等平台，部署一个
 > [danmu_api](https://github.com/huangxd-/danmu_api)，把地址填进
@@ -70,13 +75,25 @@ cd python && ./启动.sh
 
 镜像内自带 ffmpeg + Chromium + Node，宿主机不用装任何依赖。
 
+不想手写 compose 可以用一键脚本（会自动建目录、写 `.env`、等健康检查）：
+
+```bash
+# Linux / macOS / NAS
+sh docker/install.sh --dir /opt/moanime --downloads /volume1/video/anime
+
+# Windows（Docker Desktop）
+powershell -ExecutionPolicy Bypass -File docker\install.ps1 -Dir D:\moanime -Downloads D:\Anime
+```
+
+手动部署：
+
 ```bash
 # 直接用现成镜像
 docker run -d --name anime-downloader -p 8848:8848 \
   -v /volume1/docker/anime-data:/data \
   -v /volume1/video/anime:/downloads \
   --shm-size 1gb --restart unless-stopped \
-  ghcr.io/wangmou1406/moanime:3.2.2
+  ghcr.io/wangmou1406/moanime:3.3.0
 ```
 
 或者用 compose，把两个路径改成你自己的：
@@ -84,7 +101,7 @@ docker run -d --name anime-downloader -p 8848:8848 \
 ```yaml
 services:
   anime-downloader:
-    image: ghcr.io/wangmou1406/moanime:3.2.2
+    image: ghcr.io/wangmou1406/moanime:3.3.0
     container_name: anime-downloader
     restart: unless-stopped
     ports:
@@ -112,14 +129,15 @@ docker compose -f docker/docker-compose.yml up -d --build
 
 ### Windows 桌面版
 
-下载 `MoAnime-3.2.2-Setup.exe` 安装即可。界面用系统自带的 WebView2 渲染，
+下载 `动漫下载机-3.3.0-Setup.exe` 安装即可。界面用系统自带的 WebView2 渲染，
 不打包浏览器内核；Python 后端已打包进去，不需要另装 Python。
 
 ## 内置动漫源
 
-首次启动写入 13 个 MacCMS 资源站接口源，其中 11 个默认启用、实测能直接给出 m3u8；
-另外 2 个（极速资源、红牛资源）首集是分享页，程序会进页面再解析，默认不启用。
-这些接口的 `vod_play_url` 字段里就带每一集的播放地址，所以「检索 → 剧集 → 下载」全程不需要逆向。
+首次启动写入 7 个内置源：AGE 动漫、Hanime1，以及 5 个 MacCMS 采集接口
+（无尽资源、虎牙资源、360资源、百度资源、红牛资源）。AGE 与 5 个 MacCMS 默认启用，
+Hanime1 因站点在部分网络不可达默认停用。
+MacCMS 接口的 `vod_play_url` 里就带每集播放地址，所以「检索 → 剧集 → 下载」全程不需要逆向。
 
 接口失效时在「动漫源」页取消勾选即可，不影响其它源。
 删掉数据库重启会自动补齐内置源；源配置可以整体导出成 JSON 备份或分享。
@@ -178,7 +196,8 @@ MoAnime/
 ```bash
 python source/tools/test_urls.py    # URL 拼装单测
 python source/tools/test_xml.py     # XML / JSON 解析单测
-python source/tools/selftest.py     # 端到端自检（起临时服务，47 项）
+python source/tools/test_media.py   # 播放器：字幕转 VTT / 弹幕解析 / 路径安全
+python source/tools/selftest.py     # 端到端自检（起临时服务，49 项）
 node   source/tools/check_frontend.cjs   # 前端脚本加载检查
 ```
 

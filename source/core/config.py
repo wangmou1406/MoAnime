@@ -4,6 +4,7 @@ import copy
 import json
 import os
 import threading
+import uuid
 
 # ---------------------------------------------------------------- 路径
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -59,7 +60,7 @@ _migrate_database_name()
 
 # 这个版本号同时用作静态资源的缓存清除参数（templates/index.html 里的 ?v=），
 # 前端有重要改动时顺手加一，确保用户一定拿到新文件而不是缓存的旧版。
-VERSION = "3.2.4"
+VERSION = "3.3.0"
 APP_NAME = "动漫下载机"                 # 界面显示用中文名
 APP_NAME_EN = "Anime Downloader"        # 对应英文名
 MUSIC_DIR_HINT = "音乐"                 # 音乐目录默认子目录名
@@ -303,10 +304,17 @@ class Config:
         for candidate in candidates:
             try:
                 os.makedirs(candidate, exist_ok=True)
-                probe = os.path.join(candidate, ".write-probe")
-                with open(probe, "w", encoding="utf-8") as fh:
-                    fh.write("ok")
-                os.remove(probe)
+                # 探测文件必须每次唯一：下载目录是并发访问的（播放器取流、
+                # 番剧库扫描、下载线程都会调这里），固定文件名会让两个线程
+                # 互相删掉对方刚建的文件，被误判成「目录不可写」而整体退回
+                # 备用目录 —— 播放器随后拿不到文件，报「格式不支持」。
+                probe = os.path.join(candidate, ".write-probe-%s" % uuid.uuid4().hex[:12])
+                try:
+                    with open(probe, "w", encoding="utf-8") as fh:
+                        fh.write("ok")
+                finally:
+                    if os.path.exists(probe):
+                        os.remove(probe)
                 if candidate != path:
                     self._warn_once(
                         "%s 不可用（%s），已临时改用 %s。"

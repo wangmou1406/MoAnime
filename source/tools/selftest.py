@@ -20,6 +20,11 @@ import urllib.request
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, BASE_DIR)
+
+from sources.seed_sources import MACCMS_SOURCES  # noqa: E402
+
+# 内置源 = AGE + Hanime1 + 每个 MacCMS 采集接口；写死数字会在加/减源时失效
+BUILTIN_SOURCE_COUNT = len(MACCMS_SOURCES) + 2
 POSITIONAL = [a for a in sys.argv[1:] if not a.startswith("--")]
 PORT = int(POSITIONAL[0]) if POSITIONAL else 8899
 DO_DOWNLOAD = "--download" in sys.argv
@@ -124,14 +129,15 @@ def main():
         print("\n== 2. 内置动漫源 ==")
         sources = request("/api/sources")["data"]["sources"]
         enabled = [s for s in sources if s["enabled"]]
-        check("内置源已写入", len(sources) >= 10, "共 %d 个，启用 %d 个" % (len(sources), len(enabled)))
+        check("内置源已写入", len(sources) >= BUILTIN_SOURCE_COUNT, "共 %d 个，启用 %d 个" % (len(sources), len(enabled)))
         check("已移除演示源", not any("演示源" in s["name"] for s in sources))
         # 允许已注册的源类型；本意是「没有混进演示/占位源」，不是「只能是某种类型」。
         # anime1 是需要浏览器取流的站（见「浏览器取流」章节）。
-        allowed_types = {"maccms", "anime1", "2rk", "generic", "jsonapi", "jsonfeed"}
+        allowed_types = {"maccms", "anime1", "2rk", "generic", "jsonapi",
+                         "jsonfeed", "age", "hanime", "animedl"}
         check("内置源类型正确", all(s["type"] in allowed_types for s in sources),
               "、".join(sorted({s["type"] for s in sources})))
-        check("默认启用可用源", len(enabled) >= 8, "、".join(s["name"] for s in enabled[:6]))
+        check("默认启用可用源", len(enabled) >= BUILTIN_SOURCE_COUNT - 1, "、".join(s["name"] for s in enabled[:6]))
 
         print("\n== 3. 源管理 ==")
         # 清理上次运行可能残留的测试源，保证可重复执行
@@ -277,6 +283,10 @@ def main():
             "naming_scheme": "jellyfin", "default_season": 2, "organize_by_anime": True})
         check("保存设置", saved.get("ok") and saved["data"]["settings"]["download_dir"] == target_dir,
               saved["data"]["settings"]["naming_scheme"] if saved.get("ok") else "")
+        # 设置是服务端通过 HTTP 存盘的，测试进程里的 config 还是启动时那份；
+        # 不重新读一次，命名规则永远按旧值算（这条用例会时好时坏）。
+        from core.config import config as app_config
+        app_config.load()
         from core.naming import build_download_path
         path = build_download_path("海贼王", "第3集", "mp4")
         check("命名规则生效", "Season 02" in path and path.endswith("海贼王 S02E03.mp4"),
@@ -327,7 +337,7 @@ def main():
 
         print("\n== 10. 导出 / 导入 ==")
         exported = request("/api/sources/export?include_builtin=1")
-        check("导出源配置", exported.get("ok") and len(exported["data"]["sources"]) >= 10,
+        check("导出源配置", exported.get("ok") and len(exported["data"]["sources"]) >= BUILTIN_SOURCE_COUNT,
               "%d 个源" % len(exported["data"].get("sources", [])))
         imported = request("/api/sources/import", "POST", {
             "sources": [{"name": "导入测试源", "type": "maccms",

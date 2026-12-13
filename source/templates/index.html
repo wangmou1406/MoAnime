@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="/static/css/app.css?v={{ version }}">
   <link rel="stylesheet" href="/static/vendor/mo-anim.css?v={{ version }}">
   <link rel="stylesheet" href="/static/css/motion.css?v={{ version }}">
+  <link rel="stylesheet" href="/static/css/player.css?v={{ version }}">
   <script>
     /* 在样式表之后、页面渲染之前先套用缓存的外观，避免刷新时闪一下亮色 */
     (function () {
@@ -437,6 +438,18 @@
       </div>
       <div class="card">
         <div class="card-head">
+          <h3><i class="bi bi-folder2-open"></i> 本地音乐</h3>
+          <span class="badge badge-dim" id="music-local-summary">未扫描</span>
+          <div class="spacer"></div>
+          <button class="btn btn-outline-light btn-sm" id="btn-music-local-refresh"><i class="bi bi-arrow-clockwise"></i> 刷新</button>
+          <button class="btn btn-outline-light btn-sm" id="btn-music-local-queue"><i class="bi bi-list-check"></i> 全部入队</button>
+        </div>
+        <div class="card-body flush" id="music-local-list">
+          <div class="empty"><i class="bi bi-folder2"></i>还没有本地音乐，先搜索并下载几首</div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-head">
           <h3><i class="bi bi-cloud-arrow-down"></i> 下载</h3>
           <span class="badge badge-dim" id="music-task-summary"></span>
         </div>
@@ -445,13 +458,37 @@
         </div>
       </div>
       <div class="music-now" id="music-now" hidden>
-        <span class="mn-cover" id="music-now-cover"><i class="bi bi-music-note"></i></span>
+        <button class="mn-cover" type="button" id="music-now-cover" title="打开音乐页"><i class="bi bi-music-note"></i></button>
         <span class="mn-main">
           <span class="mn-name" id="music-now-name">未在播放</span>
           <span class="mn-artist" id="music-now-artist"></span>
         </span>
-        <button class="btn btn-outline-light btn-sm" id="btn-music-toggle"><i class="bi bi-pause-fill"></i> 暂停</button>
-        <button class="btn btn-ghost btn-sm" id="btn-music-stop"><i class="bi bi-stop-fill"></i> 停止</button>
+        <span class="mn-progress">
+          <span class="mn-time" id="music-now-time">0:00</span>
+          <input class="mn-seek" id="music-now-seek" type="range" min="0" max="1000" step="1" value="0" aria-label="播放进度">
+          <span class="mn-time" id="music-now-duration">0:00</span>
+        </span>
+        <span class="mn-ops">
+          <button class="mn-btn" type="button" id="btn-music-prev" title="上一首"><i class="bi bi-skip-backward-fill"></i></button>
+          <button class="mn-btn mn-play" type="button" id="btn-music-toggle" title="播放"><i class="bi bi-play-fill"></i></button>
+          <button class="mn-btn" type="button" id="btn-music-next" title="下一首"><i class="bi bi-skip-forward-fill"></i></button>
+          <button class="mn-btn" type="button" id="btn-music-mode" title="顺序播放"><i class="bi bi-repeat"></i></button>
+          <span class="mn-vol">
+            <button class="mn-btn" type="button" id="btn-music-volume" title="静音"><i class="bi bi-volume-up-fill"></i></button>
+            <input class="mn-vol-range" id="music-now-volume" type="range" min="0" max="100" step="1" value="90" aria-label="音量">
+          </span>
+          <button class="mn-btn has-badge" type="button" id="btn-music-queue" title="播放队列"><i class="bi bi-list-ul"></i><span class="mn-queue-count" id="music-queue-count">0</span></button>
+          <button class="mn-btn" type="button" id="btn-music-stop" title="停止"><i class="bi bi-x-lg"></i></button>
+        </span>
+      </div>
+      <div class="music-queue" id="music-queue" hidden>
+        <div class="mq-head">
+          <i class="bi bi-list-ul"></i> 播放队列 <span id="mq-count">0</span>
+          <span class="spacer"></span>
+          <button type="button" id="btn-music-queue-clear" title="清空队列"><i class="bi bi-trash3"></i></button>
+          <button type="button" id="btn-music-queue-close" title="收起"><i class="bi bi-x-lg"></i></button>
+        </div>
+        <div class="mq-list" id="music-queue-list"></div>
       </div>
       <audio id="music-audio" preload="none"></audio>
     </section>
@@ -1048,16 +1085,25 @@
   </div>
 </div>
 
-<!-- ============================ 视频预览 ============================ -->
+<!-- ============================ 本地视频播放器 ============================ -->
 <div class="modal fade" id="modal-player" tabindex="-1">
-  <div class="modal-dialog modal-xl">
+  <div class="modal-dialog modal-xl modal-dialog-centered">
     <div class="modal-content">
       <div class="modal-header">
-        <h5 class="modal-title" id="local-player-title">预览</h5>
+        <h5 class="modal-title"><i class="bi bi-play-btn"></i>
+          <span id="local-player-title">预览</span></h5>
+        <span class="badge badge-dim" id="local-player-meta"></span>
+        <div class="spacer" style="flex:1"></div>
+        <button class="btn btn-outline-light btn-sm me-2" id="btn-local-reveal"
+                title="在文件管理器中定位"><i class="bi bi-folder2-open"></i></button>
         <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
       </div>
       <div class="modal-body p-0">
-        <video id="player-video" controls style="width:100%;max-height:70vh;background:#000"></video>
+        <div class="mp-shell" id="local-player-shell">
+          <video id="player-video" playsinline preload="metadata"></video>
+          <canvas class="mp-danmaku" id="local-danmaku" aria-hidden="true"></canvas>
+          <div class="mp-controls" id="local-controls"></div>
+        </div>
       </div>
     </div>
   </div>
@@ -1084,11 +1130,13 @@
       </div>
       <div class="modal-body">
         <div class="player-wrap">
-          <video id="preview-video" controls playsinline preload="metadata"></video>
+          <video id="preview-video" playsinline preload="metadata"></video>
+          <canvas class="mp-danmaku" id="preview-danmaku" aria-hidden="true"></canvas>
           <div class="player-mask" id="player-mask">
             <span class="spinner-border spinner-border-sm"></span>
-            <div class="mt-2" id="player-mask-text">正在解析播放地址…</div>
+            <div class="mt-2 mp-mask-text" id="player-mask-text">正在解析播放地址…</div>
           </div>
+          <div class="mp-controls" id="preview-controls"></div>
         </div>
         <div class="player-info" id="player-info"></div>
       </div>
@@ -1110,6 +1158,8 @@
 <!-- 主逻辑按职责拆分（普通脚本，共享全局作用域；顺序 = 依赖顺序） -->
 <script src="/static/js/app/boot.js?v={{ version }}"></script>
   <script src="/static/js/app/resize.js?v={{ version }}"></script>
+<script src="/static/js/app/media.js?v={{ version }}"></script>
+<script src="/static/js/app/audio.js?v={{ version }}"></script>
 <script src="/static/js/app/music.js?v={{ version }}"></script>
 <script src="/static/js/app/liquidglass.js?v={{ version }}"></script>
   <script src="/static/js/app/appearance.js?v={{ version }}"></script>

@@ -683,7 +683,7 @@ views.musicResults = function (songs) {
         '<span class="ms-meta">' + esc(song.artist) + (song.album ? ' · ' + esc(song.album) : '') + ' · ' + msDuration(song.duration) + '</span>' +
       '</span>' +
       '<span class="ms-ops">' +
-        '<button class="btn btn-outline-light btn-sm js-ms-preview" title="试听"><i class="bi bi-play-fill"></i> 试听</button>' +
+        '<button class="btn btn-outline-light btn-sm js-ms-preview" title="播放 / 暂停"><i class="bi bi-play-fill"></i> 播放</button>' +
         '<button class="btn btn-primary btn-sm js-ms-download" title="下载"><i class="bi bi-download"></i> 下载</button>' +
       '</span>' +
     '</div>';
@@ -735,6 +735,37 @@ views.musicTasks = function (tasks) {
     if (seenTasks.has(row.dataset.taskId) || freshIndex >= 6) return;
     markEntrance(row, freshIndex++ * 40);
   });
+};
+
+/* 本地音乐：已下载到「音乐目录」的文件。播放交给常驻播放条，这里只列出来。 */
+views.musicLibrary = function (data) {
+  const box = $('#music-local-list');
+  if (!box) return;
+  const items = (data && data.items) || [];
+  const summary = $('#music-local-summary');
+  const total = items.reduce((sum, item) => sum + (Number(item.size) || 0), 0);
+  if (summary) {
+    summary.textContent = items.length ? items.length + ' 首 · ' + fmtSize(total) : '没有本地音乐';
+  }
+  if (!items.length) {
+    box.innerHTML = '<div class="empty"><i class="bi bi-folder2"></i>还没有本地音乐，先搜索并下载几首'
+      + '<div class="text-dim mono mt-2" style="font-size:11px">'
+      + esc((data && data.root) || '') + '</div></div>';
+    return;
+  }
+  box.innerHTML = '<div class="ml-list">' + items.map((item, index) => {
+    const cover = item.cover
+      ? '<img src="' + esc(item.cover) + '" alt="" loading="lazy" referrerpolicy="no-referrer">'
+      : '<i class="bi bi-music-note"></i>';
+    return '<div class="ml-row" data-local-index="' + index + '" data-path="' + esc(item.path)
+      + '" title="' + esc(item.path) + '">'
+      + '<span class="ml-cover">' + cover + '</span>'
+      + '<span class="ml-main"><span class="ml-name">' + esc(item.name) + '</span>'
+      + '<span class="ml-meta">' + esc(item.artist) + ' · ' + esc(String(item.ext || '').toUpperCase())
+      + ' · ' + fmtSize(item.size) + (item.has_lyric ? ' · 有歌词' : '') + '</span></span>'
+      + '<button class="ml-play" type="button" title="播放"><i class="bi bi-play-fill"></i></button>'
+      + '</div>';
+  }).join('') + '</div>';
 };
 
 views.library = function (data) {

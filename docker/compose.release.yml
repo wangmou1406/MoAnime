@@ -1,0 +1,53 @@
+# ============================================================
+#  动漫下载机 · 部署用编排（直接用发布镜像，不需要源码）
+#  ------------------------------------------------------------
+#  一般不用手改：同目录的 install.sh / install.ps1 会生成 .env
+#  并调用这份文件。想手动跑：
+#
+#     AD_TAG=3.3.0 AD_HOST_PORT=8848 \
+#     AD_DOWNLOAD_HOST=/volume1/video/anime \
+#     docker compose -f compose.release.yml --env-file .env up -d
+#
+#  变量含义见 .env.example；路径都写宿主机绝对路径。
+# ============================================================
+services:
+  anime-downloader:
+    image: "ghcr.io/wangmou1406/moanime:${AD_TAG:-3.3.0}"
+    container_name: "${AD_CONTAINER_NAME:-anime-downloader}"
+    restart: unless-stopped
+
+    ports:
+      # 左边是宿主机端口，被占用就改 AD_HOST_PORT
+      - "${AD_HOST_PORT:-8848}:8848"
+
+    volumes:
+      # 数据库 / 设置 / 日志 / 缩略图缓存
+      - "${AD_DATA_HOST:-./docker-data}:/data"
+      # 视频、字幕与音乐；两边路径都由变量控制
+      - "${AD_DOWNLOAD_HOST:-./downloads}:${AD_IN_DOWNLOAD:-/downloads}"
+
+    environment:
+      AD_DATA_DIR: /data
+      AD_LOG_DIR: /data/logs
+      AD_DOWNLOAD_DIR: "${AD_IN_DOWNLOAD:-/downloads}"
+      AD_HOST: 0.0.0.0
+      AD_PORT: "8848"
+      AD_CONCURRENT_TASKS: "${AD_CONCURRENT_TASKS:-3}"
+      AD_SEGMENT_THREADS: "${AD_SEGMENT_THREADS:-8}"
+      AD_LOG_LEVEL: "${AD_LOG_LEVEL:-INFO}"
+      AD_THEME: "${AD_THEME:-light}"
+      # 需要代理时打开（容器访问宿主机用 host.docker.internal）
+      # AD_PROXY: "http://host.docker.internal:7890"
+
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+    # Chromium 在容器里需要足够的 /dev/shm
+    shm_size: "1gb"
+
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8848/api/meta"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3

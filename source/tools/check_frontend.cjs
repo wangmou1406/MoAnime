@@ -152,6 +152,8 @@ const JS_FILES = [
   'static/js/app/settings.js',
   'static/js/app/sources.js',
   'static/js/app/search.js',
+  'static/js/app/media.js',
+  'static/js/app/audio.js',
   'static/js/app/player.js',
   'static/js/app/subtitles.js',
   'static/js/app/danmaku.js',

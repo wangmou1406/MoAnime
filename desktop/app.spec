@@ -54,7 +54,7 @@ hiddenimports = [
     'web.routes._base', 'web.routes.meta', 'web.routes.search',
     'web.routes.downloads', 'web.routes.appearance', 'web.routes.sources',
     'web.routes.settings', 'web.routes.library', 'web.routes.ads',
-    'web.routes.system',
+    'web.routes.system', 'web.routes.media', 'web.routes.music', 'web.routes.covers',
     'flask_socketio', 'socketio', 'engineio', 'simple_websocket',
     # engineio 的异步后端是**运行时按名字动态导入**的，PyInstaller 静态分析
     # 看不到。漏了就会在 create_app() 里抛
@@ -70,6 +70,7 @@ hiddenimports = [
     'sources.jsonfeed', 'sources.anime1', 'sources.twok',
     'sources.manager', 'sources.auto_detect', 'sources.seed_sources',
     'core.subtitle', 'core.browser', 'core.browser_resolver',
+    'core.media',
 ]
 
 a = Analysis(

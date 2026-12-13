@@ -7,13 +7,32 @@
 | 文件 | 作用 |
 | --- | --- |
 | `Dockerfile` | 镜像构建脚本：装 ffmpeg、Node、Playwright 的 Linux Chromium |
-| `docker-compose.yml` | 编排：端口、挂载、环境变量（**路径都在这里改**） |
+| `docker-compose.yml` | 从源码构建的编排：端口、挂载、环境变量（**路径都在这里改**） |
+| `compose.release.yml` | 直接用发布镜像的部署编排（安装脚本用它） |
+| `install.sh` / `install.ps1` | 一键部署：建目录、写 `.env`、启动并等健康检查 |
 | `.env.example` | compose 变量模板，复制成 `.env` 用 |
 
 > `.dockerignore` 在**项目根**（不是这里）。Docker 只认构建上下文根目录下的
 > `.dockerignore`，而上下文必须是项目根（那里才有 `core/ web/ static/`）。
 
-## 快速开始
+## 一键部署（推荐）
+
+不需要克隆仓库，脚本会拉发布镜像并建好目录：
+
+```bash
+# Linux / macOS / NAS
+sh install.sh --dir /opt/moanime --port 8848 \
+  --downloads /volume1/video/anime --data /volume1/docker/moanime
+
+# Windows（Docker Desktop）
+.\install.ps1 -Dir D:\moanime -Port 8848 -Downloads D:\Anime -DataDir D:\moanime-data
+```
+
+脚本参数：`--dir` 安装目录、`--port` 宿主机端口、`--downloads` 视频目录、
+`--data` 数据目录、`--tag` 镜像版本、`--name` 容器名；加 `--build`（Windows 为 `-Build`）
+则改为从当前仓库源码构建。
+
+## 快速开始（从源码构建）
 
 ```bash
 cd docker
@@ -103,7 +122,7 @@ docker compose down          # 停止（挂卷数据不动）
 不想让对方自己构建，可以直接给镜像归档（在项目 `dist/` 下）：
 
 ```bash
-docker load -i anime-downloader-3.2.2.tar
+docker load -i anime-downloader-3.3.0.tar
 docker run -d --name anime -p 8848:8848 \
   -v /volume1/docker/anime-data:/data \
   -v /volume1/video/anime:/downloads \
