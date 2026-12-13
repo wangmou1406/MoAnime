@@ -16,6 +16,9 @@ tqdm>=4.66
 # （pySmartDL / HTTP Range / ExternalDownloader 都在它里面）。
 # 缺这个包服务会在 web.app 导入时直接 ModuleNotFoundError，CI / 新环境必现。
 anime-downloader==5.0.9
+# 它的 cfscrape 2.1.1 还在 import urllib3 1.x 的 DEFAULT_CIPHERS，
+# urllib3 2.x 已删除该常量：不钉住会在启动时 ImportError。
+urllib3<2
 
 # 「文字广告体检」用的画面 OCR（识别片头/片中烧进画面的字幕广告）。
 # rapidocr-onnxruntime 自带中文模型，纯 Python 推理，不用另外下模型，

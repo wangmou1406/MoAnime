@@ -72,6 +72,7 @@
 * **新环境服务起不来**：`core/download_engine.py` 依赖 `anime_downloader.downloader`，
   但 `requirements.txt` 一直没写这个包（开发机全局装过所以看不出来）。
   补上 `anime-downloader==5.0.9`，Docker / CI / 新机器按依赖装完即可启动。
+  它的 `cfscrape` 仍依赖 urllib3 1.x 的 `DEFAULT_CIPHERS`，因此同时钉 `urllib3<2`。
 
 ### 说明
 
