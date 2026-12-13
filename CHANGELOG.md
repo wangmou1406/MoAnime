@@ -69,6 +69,9 @@
   「5 秒后连播」实际 1 秒就跳；改为只清定时器。
 * **自动播放被拦后没有播放入口**：现在会在暂停且未结束时显示中央播放按钮，
   点画面也能播放/暂停，提示 4 秒后自动消失。
+* **新环境服务起不来**：`core/download_engine.py` 依赖 `anime_downloader.downloader`，
+  但 `requirements.txt` 一直没写这个包（开发机全局装过所以看不出来）。
+  补上 `anime-downloader==5.0.9`，Docker / CI / 新机器按依赖装完即可启动。
 
 ### 说明
 
