@@ -11,6 +11,7 @@
 import http.server
 import json
 import os
+import socket
 import subprocess
 import sys
 import threading
@@ -108,15 +109,47 @@ def wait_server(timeout=45):
     return False
 
 
+def pick_port(start):
+    """挑一个真正能 bind 的端口。
+
+    CI（尤其是 Windows runner）会保留一段动态端口，固定 8899 可能根本绑不上；
+    而 run.py 遇到端口被占用会自动顺延，selftest 却还在原端口等，最后只会
+    报一句「服务启动失败」。先自己找一个空闲端口，两边就对齐了。
+    """
+    for candidate in range(start, start + 30):
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+            try:
+                sock.bind(("127.0.0.1", candidate))
+                return candidate
+            except OSError:
+                continue
+    return start
+
+
 def main():
+    global PORT, HOST
+    PORT = pick_port(PORT)
+    HOST = "http://127.0.0.1:%d" % PORT
+    print("测试端口：%d" % PORT)
     env = dict(os.environ)
     env["PYTHONIOENCODING"] = "utf-8"
+    log_path = os.path.join(BASE_DIR, "logs", "selftest-server.log")
+    os.makedirs(os.path.dirname(log_path), exist_ok=True)
+    log_handle = open(log_path, "w", encoding="utf-8", errors="replace")
     proc = subprocess.Popen(
         [sys.executable, os.path.join(BASE_DIR, "run.py"), "--port", str(PORT), "--no-browser"],
-        cwd=BASE_DIR, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
+        cwd=BASE_DIR, env=env, stdout=log_handle, stderr=subprocess.STDOUT)
     try:
         if not wait_server():
             print("服务启动失败")
+            try:
+                log_handle.flush()
+                with open(log_path, "r", encoding="utf-8", errors="replace") as fh:
+                    tail = fh.readlines()[-40:]
+                print("---- 临时服务日志 ----")
+                print("".join(tail))
+            except OSError:
+                pass
             return 2
 
         print("\n== 1. 基础信息 ==")
