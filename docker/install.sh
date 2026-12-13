@@ -105,8 +105,8 @@ ENV_FILE="$WORK_DIR/.env"
     echo "AD_TAG=$TAG"
     echo "AD_HOST_PORT=$PORT"
     echo "AD_CONTAINER_NAME=$NAME"
-    echo "AD_DATA_HOST=$DATA_DIR"
-    echo "AD_DOWNLOAD_HOST=$DOWNLOAD_DIR"
+    printf 'AD_DATA_HOST="%s"\n' "$DATA_DIR"
+    printf 'AD_DOWNLOAD_HOST="%s"\n' "$DOWNLOAD_DIR"
     echo "AD_IN_DOWNLOAD=/downloads"
     echo "AD_CONCURRENT_TASKS=3"
     echo "AD_SEGMENT_THREADS=8"
@@ -123,9 +123,9 @@ echo "端口：$PORT"
 # ------------------------------------------------------------ 启动
 echo "正在启动容器…"
 if [ "$BUILD" -eq 1 ]; then
-    $COMPOSE -f "$COMPOSE_FILE" --env-file "$ENV_FILE" --project-directory "$WORK_DIR" up -d --build
+    $COMPOSE -f "$COMPOSE_FILE" --env-file "$ENV_FILE" up -d --build
 else
-    $COMPOSE -f "$COMPOSE_FILE" --env-file "$ENV_FILE" --project-directory "$WORK_DIR" up -d
+    $COMPOSE -f "$COMPOSE_FILE" --env-file "$ENV_FILE" up -d
 fi
 
 # ------------------------------------------------------------ 等健康检查

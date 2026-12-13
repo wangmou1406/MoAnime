@@ -78,8 +78,8 @@ $envLines = @(
     "AD_TAG=$Tag",
     "AD_HOST_PORT=$Port",
     "AD_CONTAINER_NAME=$Name",
-    "AD_DATA_HOST=$DataDir",
-    "AD_DOWNLOAD_HOST=$Downloads",
+    ('AD_DATA_HOST="' + $DataDir + '"'),
+    ('AD_DOWNLOAD_HOST="' + $Downloads + '"'),
     'AD_IN_DOWNLOAD=/downloads',
     'AD_CONCURRENT_TASKS=3',
     'AD_SEGMENT_THREADS=8',
@@ -96,8 +96,7 @@ Write-Host "端口：$Port"
 
 # ------------------------------------------------------------ 启动
 Write-Host '正在启动容器…'
-$composeArgs = @('compose', '-f', $ComposeFile, '--env-file', $EnvFile,
-                 '--project-directory', $WorkDir, 'up', '-d')
+$composeArgs = @('compose', '-f', $ComposeFile, '--env-file', $EnvFile, 'up', '-d')
 if ($Build) { $composeArgs += '--build' }
 & docker @composeArgs
 if ($LASTEXITCODE -ne 0) {
