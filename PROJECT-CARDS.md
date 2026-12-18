@@ -1,4 +1,4 @@
-<!-- deep-ptc:project-cards v1 next=R5,F146,Q1,T4 -->
+<!-- deep-ptc:project-cards v1 next=R5,F148,Q1,T5 -->
 # Project cards
 
 > Maintained by Deep PTC in DeepSeek Harness: edit in a Deep PTC conversation, view 特点卡片 / Project cards.
@@ -76,16 +76,19 @@
 
 
 ## Implemented features / 已实现功能
-<!-- card id=features kind=features rev=1 updated=2026-12-13T09:07:44.862Z -->
+<!-- card id=features kind=features rev=2 updated=2026-12-18T15:01:00.215Z -->
 
 - **F143** 视频播放器完整化（3.3.0）：新增 source/static/js/app/media.js（MoPlayer/MoDanmaku）与 player.css，两个播放器弹窗改自绘控制条；支持快捷键（空格/←→/JL/↑↓/M/F/P/N/C/D/<>）、0.5–2x 倍速、hls.js 清晰度、断点续播（localStorage，门槛按片长）、5 秒连播倒计时、弹幕画布（XML/ASS/JSON，滚动/顶/底、字号、透明度）、字幕 WebVTT（srt/ass/ssa 服务端转换）、画中画与全屏。保留 #preview-video/#player-mask 等 DOM 钩子。实测：本地 30s 片播放/拖动/字幕/弹幕 7815 像素/全屏 #local-player-shell/续播 12s/两集连播通过。
 - **F144** 音频播放器与本地媒体接口（3.3.0）：audio.js 的 MoAudio 提供常驻播放条（封面/进度/音量/上一首下一首/顺序·单曲·随机）、队列面板、本地音乐列表与 MediaSession；music.js 改为搜索→入队→播放。新增 core/media.py 与 web/routes/media.py：/api/media/stream（Range 206）、/subtitles、/subtitle（转 VTT）、/danmaku、/lyric、/cover、/api/music/library，路径限制在下载/音乐目录。实测：本地 mp3 播放与拖动、音量 0.35、队列高亮、看视频时自动暂停并隐藏。
 - **F145** 3.3.0 发布与 Docker 安装：版本同步 config.py/nsi/version_info/csproj/README/CHANGELOG；docker/compose.release.yml + install.sh/install.ps1 一键拉 ghcr 3.3.0 镜像（--build 源码构建）；修复 config._usable_dir 固定 .write-probe 并发互删导致下载目录误判、播放请求 404；selftest 阈值改为按 seed_sources.MACCMS_SOURCES 计算（7 源）。本地构建便携 zip 5MB 与 Setup.exe 成功。
+- **F146** 3.4.0 WebUI 重做（清岚 II v1.3.1 → React 19 + TypeScript + Vite 8）：source/webui SPA，构建到 source/static/spa 后由 Flask 读 manifest 注入 SPA 壳。壳层=侧栏+顶栏+多页签+Ctrl K 命令面板；三主题（液态玻璃/云母/PCL）、明暗/系统、密度、强调色/背景/面板/自定义 CSS 个性化（localStorage）；8 页：概览、检索（流式 NDJSON、合并、剧集多选下载/在线播放）、动漫源（启停/上下移/测试报告/增删改/导入导出）、任务（筛选/批量操作）、番剧库（整理/去重/字幕/弹幕/删除/本地播放）、音乐（搜索/试听/下载/本地库）、设置（57 项 schema + 个性化 + 系统维护）、日志（实时/筛选/导出）。视频 React 播放器与音频 Provider/播放条保留 3.3.0 能力；375 断点抽屉导航、prefers-reduced-motion 生效；旧 static/js、static/css、Bootstrap 等 vendor 已删。
+- **F147** 3.4.0 测试与发布：CI 增 Node 24 的 npm ci/typecheck/build，check_frontend 校验 manifest/产物/模板，selftest 43 项双平台（含 SPA 资源断言与无扩展名 CDN 的 Range Content-Type 探测）全绿；tag v3.4.0→be757b8；Release v3.4.0 附件 MoAnime-3.4.0-Setup.exe 132,864,541 B、MoAnime-3.4.0-Python.zip 4,988,149 B；ghcr.io/wangmou1406/moanime:3.4.0 public linux/amd64 digest sha256:db94c757…，容器 healthy、/api/meta=3.4.0。浏览器实测：检索 69 条、本地 mp4、HLS m3u8（1280×720 55:33）、本地 mp3、设置保存、主题/减弱动效/移动布局。
 
 
 ## Completed tasks / 已完成任务
-<!-- card id=tasks kind=tasks rev=3 updated=2026-12-18T08:15:47.730Z -->
+<!-- card id=tasks kind=tasks rev=4 updated=2026-12-18T14:59:40.804Z -->
 
 - **T1** [done] 视频播放器做到完整版：自绘控制条、快捷键、倍速、音量与播放进度记忆、断点续播、自动连播下一集、弹幕画面渲染、字幕（.sr — 完整视频/音频播放器、3.3.0 发布与 Docker 安装脚本已交付；CI 双平台通过，tag v3.3.0 已推送。 (12/13)
 - **T2** [done] 构建 3.3.0 的 Docker 镜像并推送到 ghcr.io/wangmou1406/moanime:3.3.0。 — 3.3.0 镜像已推送 ghcr 并通过容器健康检查；GitHub Release v3.3.0 已发布两个安装包附件。 (12/13)
 - **T3** [done] 删除工作区临时目录 .docker-config（含 GHCR 登录凭据），确认没有残留 token 文件。 — GHCR 临时登录凭据已清理。 (12/18)
+- **T4** [done] 完整采用清岚 II v1.3.1 模板的 React 19 + Vite + TypeScript 技术栈，重做 MoA — 3.4.0：用清岚 II 模板 React 19 + Vite 重做整个 WebUI，浏览器全流程验证通过，CI 双平台绿，Release 与 GHCR 镜像已发布。 (12/18)
