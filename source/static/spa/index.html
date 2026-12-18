@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="glass" data-mode="light" data-mode-pref="light" data-density="comfortable">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="动漫下载机 MoAnime · 多源聚合检索、下载与本地媒体库" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <title>动漫下载机</title>
+    <script>
+      (function () {
+        try {
+          var read = function (key, fallback) { var raw = localStorage.getItem(key); return raw === null ? fallback : JSON.parse(raw); };
+          var theme = read('ql.theme', 'glass');
+          var pref = read('ql.mode', 'light');
+          var density = read('ql.density', 'comfortable');
+          var dark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          document.documentElement.dataset.theme = theme === 'mica' ? 'mica' : theme === 'classic' ? 'classic' : 'glass';
+          document.documentElement.dataset.modePref = pref;
+          document.documentElement.dataset.mode = pref === 'system' ? (dark ? 'dark' : 'light') : (pref === 'dark' ? 'dark' : 'light');
+          document.documentElement.dataset.density = density === 'compact' ? 'compact' : 'comfortable';
+          var prefs = read('ql.v1.personalization', {});
+          document.documentElement.dataset.motion = prefs && prefs.reduceMotion === true ? 'reduced' : 'system';
+        } catch (e) {}
+      })();
+    </script>
+      <script src="/static/vendor/socket.io.min.js"></script>
+    <script src="/static/vendor/hls.min.js"></script>
+    <script type="module" crossorigin src="/static/spa/assets/index-Dzqjfs-q.js"></script>
+    <link rel="stylesheet" crossorigin href="/static/spa/assets/index-D_j0vFjN.css">
+  </head>
+  <body>
+    <div id="root"></div>
+    <noscript>请启用 JavaScript 以使用清岚 II 管理控制台。</noscript>
+  </body>
+</html>

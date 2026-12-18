@@ -11,6 +11,7 @@
 import http.server
 import json
 import os
+import re
 import socket
 import subprocess
 import sys
@@ -18,6 +19,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
+from urllib.parse import quote
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, BASE_DIR)
@@ -261,11 +263,26 @@ def main():
         check("解析视频地址", bool(resolved),
               "%s → %s" % (picked_anime["name"] if picked_anime else "?",
                            (resolved or {}).get("url", "所有候选条目都未解析出地址")[:96]))
-        check("地址可用于下载",
-              bool(resolved) and (".m3u8" in resolved["url"]
-                                  or resolved["url"].lower().split("?")[0].endswith(
-                                      (".mp4", ".flv", ".ts"))),
-              (resolved or {}).get("url", "")[:80])
+        url_resolved = (resolved or {}).get("url", "")
+        path_only = url_resolved.lower().split("?")[0]
+        looks_media = (".m3u8" in url_resolved.lower()
+                       or path_only.endswith((".mp4", ".flv", ".ts")))
+        checked_note = url_resolved[:80]
+        if resolved and not looks_media:
+            # 有些 CDN 直链没有扩展名（如 AGE 的 nim.nosdn.127.net）：用 Range 预检
+            # 代理返回的 Content-Type，也算可用地址（status 206 + video/*）。
+            try:
+                probe = HOST + "/api/video/stream?url=" + quote(url_resolved, safe="")
+                preq = urllib.request.Request(probe, headers={"Range": "bytes=0-1023"})
+                with urllib.request.urlopen(preq, timeout=20) as presp:
+                    ct = (presp.headers.get("Content-Type") or "").lower()
+                    looks_media = (presp.status in (200, 206)
+                                   and (ct.startswith("video/")
+                                        or ct.startswith("application/octet-stream")))
+                    checked_note = "%s · Range %s %s" % (checked_note, presp.status, ct)
+            except Exception as exc:  # noqa: BLE001
+                checked_note = "%s · 探测失败 %s" % (checked_note, str(exc)[:60])
+        check("地址可用于下载", bool(resolved) and looks_media, checked_note)
         if not resolved:
             raise SystemExit("没有解析出可下载地址，后续用例无法执行")
         group, anime = picked_group, picked_anime
@@ -387,16 +404,22 @@ def main():
         print("\n== 11. 页面与静态资源 ==")
         with urllib.request.urlopen(HOST + "/", timeout=10) as resp:
             html = resp.read().decode("utf-8", "ignore")
-        check("首页可访问", "Anime Downloader" in html, "%d 字节" % len(html))
+        check("首页可访问", 'id="root"' in html, "%d 字节" % len(html))
         check("首页含中文站名", "动漫下载机" in html)
-        for asset in ("/static/css/app.css", "/static/js/util.js",
-                      "/static/js/views.js", "/static/vendor/Sortable.min.js"):
+        spa_js = re.search(r'src="(/static/spa/assets/[^"?]+\.js)', html)
+        spa_css = re.search(r'href="(/static/spa/assets/[^"?]+\.css)', html)
+        check("首页引用 SPA 入口 JS", spa_js is not None,
+              spa_js.group(1) if spa_js else "未找到")
+        check("首页引用 SPA 样式", spa_css is not None,
+              spa_css.group(1) if spa_css else "未找到")
+        if spa_js:
+            check("SPA 入口 JS 可访问", status_of(spa_js.group(1)) == 200)
+            check("SPA 入口 JS 非空", len(urllib.request.urlopen(HOST + spa_js.group(1), timeout=10).read()) > 100000)
+        if spa_css:
+            check("SPA 样式可访问", status_of(spa_css.group(1)) == 200)
+        for asset in ("/static/vendor/socket.io.min.js", "/static/vendor/hls.min.js"):
             check("静态资源 %s" % asset.split("/")[-1], status_of(asset) == 200)
-        # 主逻辑已按职责拆到 static/js/app/ 下，逐个确认能取到
-        for name in ("boot", "appearance", "settings", "sources", "search",
-                     "player", "subtitles", "tasks", "events", "main"):
-            check("主逻辑模块 %s" % name,
-                  status_of("/static/js/app/%s.js" % name) == 200)
+        check("旧前端脚本已移除", status_of("/static/js/app/boot.js") == 404)
     finally:
         proc.terminate()
         try:

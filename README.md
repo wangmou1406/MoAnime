@@ -3,7 +3,7 @@
 [![CI](https://github.com/wangmou1406/MoAnime/actions/workflows/ci.yml/badge.svg)](https://github.com/wangmou1406/MoAnime/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776ab?logo=python&logoColor=white)](https://www.python.org/)
-[![Version](https://img.shields.io/badge/Version-3.3.0-22c55e)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Version-3.4.0-22c55e)](CHANGELOG.md)
 
 Python + Flask 写的动漫下载软件，全部操作在网页里完成：检索、下载、整理、削字幕。
 动漫源可以在页面上添加、拖拽排序、勾选启用，不用改代码。首次启动内置 7 个实测可用的源（6 个默认启用）。
@@ -93,7 +93,7 @@ docker run -d --name anime-downloader -p 8848:8848 \
   -v /volume1/docker/anime-data:/data \
   -v /volume1/video/anime:/downloads \
   --shm-size 1gb --restart unless-stopped \
-  ghcr.io/wangmou1406/moanime:3.3.0
+  ghcr.io/wangmou1406/moanime:3.4.0
 ```
 
 或者用 compose，把两个路径改成你自己的：
@@ -101,7 +101,7 @@ docker run -d --name anime-downloader -p 8848:8848 \
 ```yaml
 services:
   anime-downloader:
-    image: ghcr.io/wangmou1406/moanime:3.3.0
+    image: ghcr.io/wangmou1406/moanime:3.4.0
     container_name: anime-downloader
     restart: unless-stopped
     ports:
@@ -129,7 +129,7 @@ docker compose -f docker/docker-compose.yml up -d --build
 
 ### Windows 桌面版
 
-下载 `动漫下载机-3.3.0-Setup.exe` 安装即可。界面用系统自带的 WebView2 渲染，
+下载 `动漫下载机-3.4.0-Setup.exe` 安装即可。界面用系统自带的 WebView2 渲染，
 不打包浏览器内核；Python 后端已打包进去，不需要另装 Python。
 
 ## 内置动漫源
@@ -153,7 +153,10 @@ MoAnime/
 │   ├── core/              配置 / 数据库 / 下载引擎 / 队列 / 命名 / 字幕
 │   ├── sources/           源插件（maccms / generic / jsonapi / jsonfeed …）
 │   ├── web/               Flask 路由（按职责分文件）
-│   ├── static/ templates/ 前端（Bootstrap、hls.js 均已本地化）
+│   ├── webui/             React 19 + TypeScript + Vite 8 前端源码（清岚 II v1.3.1 模板）
+│   ├── static/spa/        前端构建产物（npm run build 输出，Flask 经 manifest 注入）
+│   ├── static/vendor/     本地化的 hls.js 与 Socket.IO
+│   ├── templates/         Flask SPA 壳（#root + 注入哈希资源）
 │   └── tools/             自检脚本、ffmpeg.exe
 ├── python/     Python 版运行根：启动脚本、.venv、data、logs、downloads
 ├── docker/     Dockerfile、compose、镜像归档
@@ -197,19 +200,21 @@ MoAnime/
 python source/tools/test_urls.py    # URL 拼装单测
 python source/tools/test_xml.py     # XML / JSON 解析单测
 python source/tools/test_media.py   # 播放器：字幕转 VTT / 弹幕解析 / 路径安全
-python source/tools/selftest.py     # 端到端自检（起临时服务，49 项）
-node   source/tools/check_frontend.cjs   # 前端脚本加载检查
+python source/tools/selftest.py     # 端到端自检（起临时服务）
+node   source/tools/check_frontend.cjs   # SPA 构建产物与 Flask 模板一致性检查
+cd source/webui && npm ci && npm run typecheck && npm run build   # 前端（Node.js 22+）
 ```
 
-CI 会在 Ubuntu 与 Windows 上跑以上全部，并检查没有把构建产物提交进仓库。
+CI 会在 Ubuntu 与 Windows 上跑以上全部（含 npm ci / typecheck / build 与前端产物检查），
+并检查没有把运行期数据或超大文件提交进仓库。
 加新源请看 [CONTRIBUTING.md](.github/CONTRIBUTING.md)。
 
 ## 许可证
 
 [MIT License](LICENSE) © MoAnime contributors
 
-随程序附带的第三方组件各自遵循其许可：Bootstrap、bootstrap-icons、hls.js、SortableJS（前端库）、
-FFmpeg（LGPL/GPL，按构建而定）、Chromium（BSD 系）、.NET（MIT）、WebView2（微软许可）。
+随程序附带的第三方组件各自遵循其许可：React、Vite、TypeScript、lucide-react、hls.js、Socket.IO、
+清岚 II v1.3.1 界面模板、FFmpeg（LGPL/GPL，按构建而定）、Chromium（BSD 系）、.NET（MIT）、WebView2（微软许可）。
 
 ## 免责声明
 

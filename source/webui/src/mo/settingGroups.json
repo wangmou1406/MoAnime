@@ -1,0 +1,519 @@
+[
+  {
+    "title": "下载位置",
+    "fields": [
+      {
+        "key": "download_dir",
+        "label": "下载目录",
+        "type": "folder",
+        "span": 12,
+        "hint": "最终视频保存的位置，支持绝对路径"
+      },
+      {
+        "key": "music_dir",
+        "label": "音乐目录",
+        "type": "folder",
+        "span": 12,
+        "hint": "音乐单独放一处，不跟番剧混在一起；留空则用「下载目录/音乐」"
+      },
+      {
+        "key": "temp_dir",
+        "label": "临时目录（分片缓存）",
+        "type": "text",
+        "span": 12,
+        "hint": "下载中的分片先放这里，完成后自动清理"
+      },
+      {
+        "key": "organize_by_anime",
+        "label": "每部动漫单独建文件夹",
+        "type": "switch",
+        "span": 6
+      },
+      {
+        "key": "skip_existing",
+        "label": "已存在的剧集自动跳过",
+        "type": "switch",
+        "span": 6
+      }
+    ]
+  },
+  {
+    "title": "命名规则",
+    "fields": [
+      {
+        "key": "naming_scheme",
+        "label": "命名方案",
+        "type": "scheme",
+        "span": 6
+      },
+      {
+        "key": "default_season",
+        "label": "默认季数",
+        "type": "number",
+        "span": 3,
+        "min": 1,
+        "max": 99
+      },
+      {
+        "key": "filename_max_length",
+        "label": "文件名最大长度",
+        "type": "number",
+        "span": 3,
+        "min": 32,
+        "max": 200
+      }
+    ]
+  },
+  {
+    "title": "并发与网络",
+    "fields": [
+      {
+        "key": "concurrent_tasks",
+        "label": "同时下载任务数",
+        "type": "number",
+        "span": 3,
+        "min": 1,
+        "max": 20
+      },
+      {
+        "key": "segment_threads",
+        "label": "单任务分片并发",
+        "type": "number",
+        "span": 3,
+        "min": 1,
+        "max": 32
+      },
+      {
+        "key": "torrent_auto_pick",
+        "label": "自动选最快的源",
+        "type": "switch",
+        "span": 6,
+        "hint": "磁力任务开始前，把同一集的各个清晰度（以及将来多个源）各跑几秒测速，留下速度最快的那个继续下；关掉则直接用当前解析到的地址"
+      },
+      {
+        "key": "torrent_probe_seconds",
+        "label": "测速时长（秒）",
+        "type": "number",
+        "span": 3,
+        "min": 0,
+        "max": 30,
+        "hint": "每个候选测速多久；0 表示不测速。公开种做种者少，前 3 秒还在连 peer 不计，12 秒够分出快慢"
+      },
+      {
+        "key": "downloader",
+        "label": "下载内核",
+        "type": "select",
+        "span": 3,
+        "options": [
+          [
+            "pySmartDL",
+            "pySmartDL（多线程分块）"
+          ],
+          [
+            "http",
+            "HTTP 分段（单连接 Range）"
+          ]
+        ],
+        "hint": "anime-downloader 自带的两套传输层；pySmartDL 多线程更快，出错时切 HTTP 分段更稳"
+      },
+      {
+        "key": "downloader_threads",
+        "label": "分块线程数",
+        "type": "number",
+        "span": 3,
+        "min": 1,
+        "max": 16,
+        "hint": "pySmartDL 内核的分块线程数，源站限速时调到 8 更快"
+      },
+      {
+        "key": "search_concurrency",
+        "label": "检索并发源数",
+        "type": "number",
+        "span": 3,
+        "min": 1,
+        "max": 20
+      },
+      {
+        "key": "max_retries",
+        "label": "单次下载重试",
+        "type": "number",
+        "span": 3,
+        "min": 0,
+        "max": 10,
+        "hint": "一次下载内部（分片/连接断了）最多重试几次，间隔按指数退避"
+      },
+      {
+        "key": "auto_retry",
+        "label": "失败自动重排队",
+        "type": "switch",
+        "span": 3,
+        "hint": "整个任务失败后（解析失败、源站抽风）自动重新排队再来一遍，换一次解析与线路；关掉就只停在失败态等你手动点重试"
+      },
+      {
+        "key": "auto_retry_limit",
+        "label": "自动重排队次数",
+        "type": "number",
+        "span": 3,
+        "min": 0,
+        "max": 5,
+        "hint": "每个任务最多自动重排几次；0 表示不自动重排。任务行会显示「自动重试剩 N 次」"
+      },
+      {
+        "key": "auto_retry_delay",
+        "label": "重排队等待（秒）",
+        "type": "number",
+        "span": 3,
+        "min": 2,
+        "max": 120,
+        "hint": "失败后等多久再排队。源站限流时给几秒缓冲，成功率更高"
+      },
+      {
+        "key": "request_timeout",
+        "label": "请求超时（秒）",
+        "type": "number",
+        "span": 3,
+        "min": 5,
+        "max": 120
+      },
+      {
+        "key": "source_timeout",
+        "label": "源超时（秒）",
+        "type": "number",
+        "span": 3,
+        "min": 5,
+        "max": 120
+      },
+      {
+        "key": "proxy",
+        "label": "HTTP 代理",
+        "type": "text",
+        "span": 6,
+        "placeholder": "http://127.0.0.1:7890"
+      },
+      {
+        "key": "verify_ssl",
+        "label": "校验 HTTPS 证书",
+        "type": "switch",
+        "span": 6,
+        "hint": "部分动漫站证书异常，关闭可提高成功率"
+      },
+      {
+        "key": "browser_resolver",
+        "label": "浏览器取流（播放器嗅探）",
+        "type": "switch",
+        "span": 6,
+        "hint": "有些站的视频地址要执行站点自己的 JS 才算得出（会话签名、混淆解密）。开启后用无头浏览器打开播放页、监听网络请求截获真实地址；只对声明需要它的源生效，普通源仍走 HTTP。环境不满足时会自动判定不可用"
+      },
+      {
+        "key": "user_agent",
+        "label": "User-Agent",
+        "type": "text",
+        "span": 12
+      }
+    ]
+  },
+  {
+    "title": "下载后处理",
+    "fields": [
+      {
+        "key": "remux_to_mp4",
+        "label": "用 ffmpeg 转封装为 mp4",
+        "type": "switch",
+        "span": 6,
+        "hint": "没有 ffmpeg 时跳过，直接拼接为 .ts（可播放）"
+      },
+      {
+        "key": "delete_ts_after_remux",
+        "label": "自动清理多余 .ts 产物",
+        "type": "switch",
+        "span": 6,
+        "hint": "同名视频已是 mp4 时，删掉旧的 .ts（早期未装 ffmpeg 时留下的）"
+      },
+      {
+        "key": "keep_temp_segments",
+        "label": "保留临时分片（排错用）",
+        "type": "switch",
+        "span": 6
+      },
+      {
+        "key": "temp_keep_days",
+        "label": "临时残留保留天数",
+        "type": "number",
+        "span": 3,
+        "min": 1,
+        "max": 60,
+        "hint": "超过这个天数的半成品与临时分片会被清理"
+      },
+      {
+        "key": "verify_video",
+        "label": "完成后校验文件大小",
+        "type": "switch",
+        "span": 6
+      },
+      {
+        "key": "dedup_on_organize",
+        "label": "整理后自动去重",
+        "type": "switch",
+        "span": 6,
+        "hint": "自动整理 / 按季整理跑完后，把同一集多余的副本直接删除"
+      },
+      {
+        "key": "danmaku_format",
+        "label": "弹幕保存格式",
+        "type": "select",
+        "span": 6,
+        "options": [
+          [
+            "xml",
+            "XML（播放器通用，推荐）"
+          ],
+          [
+            "ass",
+            "ASS（可直接压进视频）"
+          ],
+          [
+            "both",
+            "两种都存"
+          ]
+        ],
+        "hint": "弹幕存在视频旁边，文件名与视频相同"
+      },
+      {
+        "key": "danmaku_service",
+        "label": "外部弹幕服务地址（可选）",
+        "type": "text",
+        "span": 12,
+        "placeholder": "http://192.168.1.7:9321/87654321",
+        "hint": "填 danmu_api 之类的弹弹play 兼容服务，就能抓爱奇艺/腾讯/优酷等平台的弹幕；留空则只用 B 站。地址末尾的 token 段可省（默认 87654321）",
+        "action": {
+          "label": "测试连接",
+          "path": "/api/danmaku/service/test"
+        }
+      }
+    ]
+  },
+  {
+    "title": "外观自定义",
+    "fields": [
+      {
+        "key": "theme",
+        "label": "界面主题",
+        "type": "theme",
+        "span": 3
+      },
+      {
+        "key": "title_text",
+        "label": "页面标题（留空用默认）",
+        "type": "text",
+        "span": 5,
+        "placeholder": "动漫下载机 Anime Downloader"
+      },
+      {
+        "key": "title_color",
+        "label": "标题颜色",
+        "type": "color",
+        "span": 4,
+        "hint": "留空跟随主题"
+      },
+      {
+        "key": "palette",
+        "label": "配色方案",
+        "type": "palette",
+        "span": 12,
+        "hint": "一键套用整套配色；套用后仍可逐项微调下面的颜色（改完会标记为「自定义」）"
+      },
+      {
+        "key": "accent_color",
+        "label": "页面主色",
+        "type": "color",
+        "span": 6,
+        "hint": "按钮、选中态、进度条、链接都用它；留空跟随主题",
+        "options": [
+          "#2563eb",
+          "#7c3aed",
+          "#0d9488",
+          "#db2777",
+          "#ea580c",
+          "#0f766e"
+        ]
+      },
+      {
+        "key": "bg_color",
+        "label": "页面底色",
+        "type": "color",
+        "span": 6,
+        "hint": "整页背景；留空跟随主题。填深色可得到「暗色页面 + 亮色卡片」这类组合",
+        "options": [
+          "#f4f6fb",
+          "#ffffff",
+          "#eef1f7",
+          "#161a22",
+          "#111318",
+          "#0b0d12"
+        ]
+      },
+      {
+        "key": "panel_color",
+        "label": "卡片/面板底色",
+        "type": "color",
+        "span": 6,
+        "hint": "卡片、弹窗、侧边栏；留空跟随主题",
+        "options": [
+          "#ffffff",
+          "#f8fafc",
+          "#1a1f29",
+          "#20262f",
+          "#151a22"
+        ]
+      },
+      {
+        "key": "panel_2_color",
+        "label": "次级底色",
+        "type": "color",
+        "span": 6,
+        "hint": "表头、统计格、日志框这类浅一层的底；留空跟随主题",
+        "options": [
+          "#f7f9fc",
+          "#eef2f9",
+          "#20262f",
+          "#262d38"
+        ]
+      },
+      {
+        "key": "animations",
+        "label": "界面动效",
+        "type": "anim",
+        "span": 5,
+        "hint": "「仅状态」保留进度条流光与状态点呼吸（有助于判断是否在跑），关掉进场/悬停动画；「关闭」则全部静止"
+      },
+      {
+        "key": "motion",
+        "label": "动效风格",
+        "type": "motion",
+        "span": 3,
+        "hint": "「苹果」把节奏换成弹簧：按下立刻压缩、松手回弹、弹窗从下方浮起、菜单从触发点张开；时长档位仍由左边控制"
+      },
+      {
+        "key": "glass",
+        "label": "液态玻璃",
+        "type": "glass",
+        "span": 4,
+        "hint": "面板转半透明：磨砂折射 + 对角反光 + 一圈暗色内缘高光，纯 CSS 实现；配「苹果」配色最接近 iOS 26 的观感"
+      },
+      {
+        "key": "bg_image",
+        "label": "背景图",
+        "type": "background",
+        "span": 12,
+        "hint": "可拖拽图片到这里、点选本地文件，或直接填一个 http(s) 图片地址"
+      },
+      {
+        "key": "bg_blur",
+        "label": "背景模糊",
+        "type": "range",
+        "span": 3,
+        "min": 0,
+        "max": 40,
+        "unit": "px"
+      },
+      {
+        "key": "bg_dim",
+        "label": "背景遮罩",
+        "type": "range",
+        "span": 3,
+        "min": 0,
+        "max": 100,
+        "unit": "%",
+        "hint": "越大画面越暗，文字越清楚"
+      },
+      {
+        "key": "bg_panel_alpha",
+        "label": "面板不透明度",
+        "type": "range",
+        "span": 3,
+        "min": 20,
+        "max": 100,
+        "unit": "%",
+        "hint": "调小可透出背景图"
+      },
+      {
+        "key": "bg_fit",
+        "label": "背景填充方式",
+        "type": "select",
+        "span": 3,
+        "options": [
+          [
+            "cover",
+            "铺满（裁剪）"
+          ],
+          [
+            "contain",
+            "完整显示"
+          ],
+          [
+            "repeat",
+            "平铺"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "title": "界面与服务",
+    "fields": [
+      {
+        "key": "log_level",
+        "label": "日志级别",
+        "type": "logLevel",
+        "span": 3
+      },
+      {
+        "key": "web_port",
+        "label": "Web 端口（重启生效）",
+        "type": "number",
+        "span": 3,
+        "min": 1024,
+        "max": 65535
+      },
+      {
+        "key": "web_host",
+        "label": "监听地址（重启生效）",
+        "type": "text",
+        "span": 3
+      },
+      {
+        "key": "access_token",
+        "label": "访问令牌（局域网访问时校验，留空=不校验）",
+        "type": "text",
+        "span": 6,
+        "hint": "填了之后，本机以外的电脑必须带上令牌才能访问；本机不受影响"
+      },
+      {
+        "key": "auto_open_browser",
+        "label": "启动后自动打开浏览器",
+        "type": "switch",
+        "span": 6
+      },
+      {
+        "key": "merge_duplicates",
+        "label": "检索结果合并同名片源",
+        "type": "switch",
+        "span": 6
+      },
+      {
+        "key": "auto_detect_sources",
+        "label": "允许自动探测生成配置",
+        "type": "switch",
+        "span": 6
+      },
+      {
+        "key": "search_history_limit",
+        "label": "检索历史条数",
+        "type": "number",
+        "span": 6,
+        "min": 5,
+        "max": 200
+      }
+    ]
+  }
+]

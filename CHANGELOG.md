@@ -4,6 +4,46 @@
 版本号在 `source/core/config.py` 的 `VERSION` 里，改版本时记得同步
 `desktop/installer.nsi`、`desktop/version_info.txt` 与 `desktop/webview2-host/*.csproj`。
 
+## [3.4.0] - 2026-12-18
+
+整个 WebUI 用清岚 II v1.3.1 模板重做为 React 19 + TypeScript + Vite 8 单页应用。
+后端仍是 Flask，`/api` 语义、SQLite 数据、settings.json 格式、下载目录与字幕/弹幕命名规则都不变。
+
+### 新增
+
+* **清岚 II 界面壳层**：242px 侧栏 + 58px 顶栏 + 多页签条；可折叠侧栏、移动端抽屉导航；
+  `Ctrl K` 命令面板（跳转页面、切换深浅色）；实时连接状态与下载中任务数。
+* **三套主题家族**：液态玻璃 / Microsoft 云母 / PCL；浅色 / 深色 / 跟随系统；舒适 / 紧凑密度。
+* **个性化中心**：8 个强调色 + 自定义取色、背景预设与自定义壁纸、面板不透明度 / 圆角 / 模糊 /
+  内容宽度、减弱动效、自定义 CSS，全部存 localStorage；沿用清岚 motion tokens（140/240/420/900ms）。
+* **React 页面**：概览、番剧检索（流式 NDJSON + 跨源同名合并 + 剧集多选批量下载 / 在线播放）、
+  动漫源（启停、上下移、测试报告、增删改、导入导出、质量排序）、下载任务（筛选、单条/批量操作）、
+  番剧库（展开剧集、播放、字幕、弹幕、自动整理 / 去重计划与执行、清理缺失、删除整部）、
+  音乐（搜索试听下载、本地音乐、下载任务）、设置（57 项 schema 驱动表单 + 个性化 + 系统维护）、
+  系统日志（级别筛选、搜索、暂停跟随、导出、清空）。
+* **视频播放器重写为 React 组件**：HLS 清晰度、字幕轨、弹幕 Canvas、断点续播提示、5 秒连播、
+  全部快捷键、倍速、音量、画中画、全屏与自动隐藏控制条（功能与 3.3.0 对齐）。
+* **音频播放器**：React Context + 常驻底部播放条，队列面板、顺序 / 单曲 / 随机、进度、音量、
+  MediaSession、本地与远程音乐混播、进度持久化。
+* **免责声明门槛**保留：首次启动未同意时弹出，同意后写入服务端。
+
+### 工程
+
+* `source/webui/`：React 19 + TypeScript + Vite 8 + lucide-react；`npm run build` 输出到
+  `source/static/spa/`（哈希 JS/CSS + `.vite/manifest.json`）。
+* Flask 首页改为最小 SPA 壳：读取 manifest 注入 `spa_js` / `spa_css`，`/api` 与 Socket.IO 不变。
+* CI 新增 Node 24 的 `npm ci`、`npm run typecheck`、`npm run build`；`check_frontend.cjs` 改为
+  校验 manifest / 产物 / 模板；selftest 改为检查首页引用的哈希资源与 vendor 资源。
+* selftest 的视频地址可用性检查支持无扩展名 CDN 直链（Range 预检代理响应 Content-Type）。
+* 删除旧版原生 JS 视图（`source/static/js`、`source/static/css`）与 Bootstrap / Sortable 等 vendor，
+  只保留 hls.js 与 Socket.IO。原 DOM id/class 钩子不再保留（项目设置 R1/R2 已同步更新）。
+
+### 兼容
+
+* `/api` 接口、SQLite、settings.json、下载目录与字幕/弹幕命名规则保持兼容。
+* 旧版「外观自定义」的服务端设置字段保留，可在「设置 → 外观与个性化 → 服务端外观设置（旧版兼容）」中读写；
+  实际界面外观由清岚个性化配置控制。
+
 ## [3.3.0] - 2026-12-13
 
 这一版把「能播」做成「好用的播放器」：视频有了自绘控制条、快捷键、断点续播、

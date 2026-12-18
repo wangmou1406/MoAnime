@@ -1,15 +1,15 @@
-<!-- deep-ptc:project-cards v1 next=R5,F146,Q1 -->
+<!-- deep-ptc:project-cards v1 next=R5,F146,Q1,T4 -->
 # Project cards
 
 > Maintained by Deep PTC in DeepSeek Harness: edit in a Deep PTC conversation, view 特点卡片 / Project cards.
 > User-approved settings guide this project. Features and requirements are records that can be checked and corrected.
 
-## 前端技术约束
-<!-- card id=c1 kind=setting category=stack rev=2 updated=2026-12-04T17:04:32.023Z -->
+## 前端技术约束（清岚 II React 重做版）
+<!-- card id=c1 kind=setting category=stack rev=3 updated=2026-12-18T14:27:32.675Z -->
 
-- **R1** WebUI 是 Flask 模板 + 原生 JS（无构建步骤），Bootstrap 5 与 bootstrap-icons 已 vendor 在 source/static/vendor；不引入 React/Vite 等构建链，组件层用 CSS 重写。
-- **R2** 改 UI 不得破坏既有功能：视图切换、Socket 推送、任务/源/番剧库/设置的全部 DOM 钩子（id 与 class）保持可用。
-- **R3** 动效遵循 review-animations 的标准：只用 ease-out 系曲线（主缓动 cubic-bezier(.16,1,.3,1)），UI 动效 ≤300ms，只动 transform/opacity，尊重 prefers-reduced-motion 与 hover 能力检测。
+- **R1** WebUI 是 source/webui 下的 React 19 + TypeScript + Vite 8 SPA（基于清岚 II v1.3.1 模板，lucide-react 图标）；npm run build 产出提交到 source/static/spa/，Flask 提供 /api 与 SPA 壳。不再使用 Bootstrap 与原生 JS 视图。
+- **R2** 改 UI 不得破坏既有业务功能：多源检索、源管理、任务控制、番剧库（字幕/弹幕/整理/删除）、音乐（搜索/播放/队列/本地库）、设置读写、日志、播放器全部能力与 /api 语义、数据格式必须保持；React 重写后原 DOM id/class 钩子不再作为兼容约束。
+- **R3** 动效沿用清岚 II v1.3.1 的 motion tokens 与审计（fast 140ms / base 240ms / slow 420ms / reveal 900ms / stagger 38ms / overlay 180ms，ease-out 系曲线，数字计数 700ms）；只动 transform/opacity（meter 用 scaleX）；data-motion=reduced 或 prefers-reduced-motion 时全部停止。
 - **R4** 下载传输层复用 anime-downloader 的 downloader（pySmartDL / HTTP Range / ExternalDownloader）与 ffmpeg，不自己实现分片、合并与重试协议；下载器选择与并发数走设置页。
 ## 已实现功能
 - **F1** 外壳：div.app-shell = 232px 垂直侧栏 + 主区；侧栏含 brand、六个 .tab[data-view] 垂直胶囊、主题切换与 ticker。≤1000px 收窄到 196px，≤720px 收成 62px 图标竖栏，标签永不横排。
@@ -81,3 +81,11 @@
 - **F143** 视频播放器完整化（3.3.0）：新增 source/static/js/app/media.js（MoPlayer/MoDanmaku）与 player.css，两个播放器弹窗改自绘控制条；支持快捷键（空格/←→/JL/↑↓/M/F/P/N/C/D/<>）、0.5–2x 倍速、hls.js 清晰度、断点续播（localStorage，门槛按片长）、5 秒连播倒计时、弹幕画布（XML/ASS/JSON，滚动/顶/底、字号、透明度）、字幕 WebVTT（srt/ass/ssa 服务端转换）、画中画与全屏。保留 #preview-video/#player-mask 等 DOM 钩子。实测：本地 30s 片播放/拖动/字幕/弹幕 7815 像素/全屏 #local-player-shell/续播 12s/两集连播通过。
 - **F144** 音频播放器与本地媒体接口（3.3.0）：audio.js 的 MoAudio 提供常驻播放条（封面/进度/音量/上一首下一首/顺序·单曲·随机）、队列面板、本地音乐列表与 MediaSession；music.js 改为搜索→入队→播放。新增 core/media.py 与 web/routes/media.py：/api/media/stream（Range 206）、/subtitles、/subtitle（转 VTT）、/danmaku、/lyric、/cover、/api/music/library，路径限制在下载/音乐目录。实测：本地 mp3 播放与拖动、音量 0.35、队列高亮、看视频时自动暂停并隐藏。
 - **F145** 3.3.0 发布与 Docker 安装：版本同步 config.py/nsi/version_info/csproj/README/CHANGELOG；docker/compose.release.yml + install.sh/install.ps1 一键拉 ghcr 3.3.0 镜像（--build 源码构建）；修复 config._usable_dir 固定 .write-probe 并发互删导致下载目录误判、播放请求 404；selftest 阈值改为按 seed_sources.MACCMS_SOURCES 计算（7 源）。本地构建便携 zip 5MB 与 Setup.exe 成功。
+
+
+## Completed tasks / 已完成任务
+<!-- card id=tasks kind=tasks rev=3 updated=2026-12-18T08:15:47.730Z -->
+
+- **T1** [done] 视频播放器做到完整版：自绘控制条、快捷键、倍速、音量与播放进度记忆、断点续播、自动连播下一集、弹幕画面渲染、字幕（.sr — 完整视频/音频播放器、3.3.0 发布与 Docker 安装脚本已交付；CI 双平台通过，tag v3.3.0 已推送。 (12/13)
+- **T2** [done] 构建 3.3.0 的 Docker 镜像并推送到 ghcr.io/wangmou1406/moanime:3.3.0。 — 3.3.0 镜像已推送 ghcr 并通过容器健康检查；GitHub Release v3.3.0 已发布两个安装包附件。 (12/13)
+- **T3** [done] 删除工作区临时目录 .docker-config（含 GHCR 登录凭据），确认没有残留 token 文件。 — GHCR 临时登录凭据已清理。 (12/18)

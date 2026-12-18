@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """Web 层：Flask 应用装配与 Socket.IO 事件。"""
 import hmac
+import json
 import os
 import threading
 import time
@@ -44,6 +45,38 @@ def asset_version() -> str:
     value = "%s.%d" % (VERSION, int(newest)) if newest else VERSION
     _ASSET_STAMP.update(at=now, value=value)
     return value
+
+
+_SPA_ASSET_CACHE = {"mtime": -1.0, "js": "", "css": ""}
+
+
+def spa_assets():
+    """读取 Vite 构建清单，返回 (入口 JS URL, 入口 CSS URL)。"""
+    manifest = os.path.join(STATIC_DIR, "spa", ".vite", "manifest.json")
+    try:
+        mtime = os.path.getmtime(manifest)
+    except OSError:
+        return "", ""
+    if _SPA_ASSET_CACHE.get("mtime") == mtime and _SPA_ASSET_CACHE.get("js"):
+        return _SPA_ASSET_CACHE["js"], _SPA_ASSET_CACHE["css"]
+    try:
+        with open(manifest, "r", encoding="utf-8") as fh:
+            data = json.load(fh)
+        entry = data.get("index.html") or next(v for v in data.values() if v.get("isEntry"))
+        js = "/static/spa/" + str(entry.get("file") or "")
+        css_files = entry.get("css") or []
+        css = "/static/spa/" + str(css_files[0]) if css_files else ""
+        _SPA_ASSET_CACHE.update({"mtime": mtime, "js": js, "css": css})
+        return js, css
+    except Exception as exc:  # pragma: no cover
+        logger.warning("读取前端构建清单失败：%s", exc)
+        return "", ""
+
+
+def _spa_context():
+    js, css = spa_assets()
+    return {"spa_js": js, "spa_css": css}
+
 
 socketio = SocketIO(async_mode="threading", cors_allowed_origins="*", logger=False,
                     engineio_logger=False)
@@ -102,6 +135,7 @@ def _emit(event: str, payload: dict) -> None:
 def create_app() -> Flask:
     app = Flask(__name__, static_folder=STATIC_DIR, static_url_path="/static",
                 template_folder=TEMPLATE_DIR)
+    app.context_processor(_spa_context)
     app.config["SECRET_KEY"] = "moanime-local-secret"
     app.config["JSON_AS_ASCII"] = False
     app.json.ensure_ascii = False

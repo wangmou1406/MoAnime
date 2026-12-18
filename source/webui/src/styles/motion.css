@@ -1,0 +1,216 @@
+/* ─────────────────────────────────────────────────────────────────────
+   清岚 II · v1.3.1 — site-wide motion layer (loaded last)
+   Keep motion low-cost (transform / opacity / stroke-dashoffset), short,
+   and fully removable by html[data-motion="reduced"] + system preference.
+   ───────────────────────────────────────────────────────────────────── */
+:root {
+  --motion-fast: 140ms;
+  --motion-base: 240ms;
+  --motion-slow: 420ms;
+  --motion-overlay: 180ms;
+  --motion-enter: 380ms;
+  --motion-hero: 720ms;
+  --motion-reveal: 900ms;
+  --motion-stagger: 38ms;
+  --motion-distance: 10px;
+  --motion-ease: cubic-bezier(.22, 1, .36, 1);
+  --motion-exit: cubic-bezier(.4, 0, 1, 1);
+  --motion-spring: cubic-bezier(.34, 1.56, .64, 1);
+}
+
+@keyframes ql-m-rise { from { opacity: 0; transform: translate3d(0, var(--motion-distance), 0); } to { opacity: 1; transform: none; } }
+@keyframes ql-m-rise-sm { from { opacity: 0; transform: translate3d(0, 5px, 0); } to { opacity: 1; transform: none; } }
+@keyframes ql-m-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ql-m-down { from { opacity: 0; transform: translate3d(0, -7px, 0); } to { opacity: 1; transform: none; } }
+@keyframes ql-m-pop { from { opacity: 0; transform: translateY(-5px) scale(.975); } to { opacity: 1; transform: none; } }
+@keyframes ql-m-pop-center { from { opacity: 0; transform: translateY(12px) scale(.965); } to { opacity: 1; transform: none; } }
+@keyframes ql-m-tab { from { opacity: 0; transform: translateY(6px) scale(.94); } to { opacity: 1; transform: none; } }
+@keyframes ql-m-row { from { opacity: 0; transform: translate3d(0, 6px, 0); } to { opacity: 1; transform: none; } }
+@keyframes ql-m-badge { from { opacity: .4; transform: scale(.9); } to { opacity: 1; transform: none; } }
+@keyframes ql-m-chart-reveal { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes ql-m-meter { from { transform: scaleX(0); } to { transform: scaleX(var(--meter-pct, 1)); } }
+@keyframes ql-m-shake { 0%, 100% { transform: translateX(0); } 22% { transform: translateX(-4px); } 46% { transform: translateX(3px); } 70% { transform: translateX(-2px); } 88% { transform: translateX(1px); } }
+@keyframes ql-m-bulk-in { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translateX(-50%); } }
+@keyframes ql-m-toast-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(-6px) scale(.98); } }
+@keyframes ql-m-float { from { transform: translateY(0); } to { transform: translateY(-5px); } }
+@keyframes ql-m-pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .55; transform: scale(.82); } }
+@keyframes ql-m-orbit-in { from { opacity: 0; transform: translateY(-50%) scale(.92); } to { opacity: .8; transform: translateY(-50%) scale(1); } }
+
+/* ── Route & top-level content stagger ────────────────────────────── */
+.page-transition > * { animation: ql-m-rise var(--motion-slow) var(--motion-ease) backwards; }
+.page-transition > *:nth-child(2) { animation-delay: calc(var(--motion-stagger) * .7); }
+.page-transition > *:nth-child(3) { animation-delay: calc(var(--motion-stagger) * 1.4); }
+.page-transition > *:nth-child(4) { animation-delay: calc(var(--motion-stagger) * 2.1); }
+.page-transition > *:nth-child(5) { animation-delay: calc(var(--motion-stagger) * 2.8); }
+.page-transition > *:nth-child(n+6) { animation-delay: calc(var(--motion-stagger) * 3.5); }
+
+/* ── Chrome: sidebar / topbar / tabs ─────────────────────────────── */
+@media (min-width: 1121px) {
+  .app-frame { transition: grid-template-columns var(--motion-base) var(--motion-ease); }
+}
+.app-chrome { animation: ql-m-down var(--motion-slow) var(--motion-ease) backwards; }
+.sidebar-top { animation: ql-m-rise var(--motion-slow) var(--motion-ease) backwards; }
+.sidebar-workspace { animation: ql-m-rise var(--motion-slow) var(--motion-ease) backwards; animation-delay: calc(var(--motion-stagger) * .8); }
+.sidebar-nav { animation: ql-m-rise var(--motion-slow) var(--motion-ease) backwards; animation-delay: calc(var(--motion-stagger) * 1.6); }
+.sidebar-bottom { animation: ql-m-rise var(--motion-slow) var(--motion-ease) backwards; animation-delay: calc(var(--motion-stagger) * 2.4); }
+.sidebar-group { animation: ql-m-fade var(--motion-slow) var(--motion-ease) backwards; }
+.sidebar-group:nth-child(2) { animation-delay: calc(var(--motion-stagger) * 1); }
+.sidebar-group:nth-child(3) { animation-delay: calc(var(--motion-stagger) * 2); }
+.sidebar-group:nth-child(4) { animation-delay: calc(var(--motion-stagger) * 3); }
+.sidebar-link.is-active > svg { animation: ql-m-pop 320ms var(--motion-spring) backwards; transform-origin: center; }
+.sidebar-link > svg, .sidebar-link-label { transition: transform var(--motion-fast) var(--motion-ease), color var(--motion-fast) var(--motion-ease); }
+.workspace-tab { transition: background var(--motion-fast) var(--motion-ease), color var(--motion-fast) var(--motion-ease), transform var(--motion-fast) var(--motion-ease); animation: ql-m-tab 280ms var(--motion-ease) backwards; }
+.workspace-tabs-strip > .workspace-tab:nth-child(2) { animation-delay: calc(var(--motion-stagger) * .8); }
+.workspace-tabs-strip > .workspace-tab:nth-child(3) { animation-delay: calc(var(--motion-stagger) * 1.6); }
+.workspace-tabs-strip > .workspace-tab:nth-child(4) { animation-delay: calc(var(--motion-stagger) * 2.4); }
+.workspace-tabs-strip > .workspace-tab:nth-child(5) { animation-delay: calc(var(--motion-stagger) * 3.2); }
+.workspace-tabs-strip > .workspace-tab:nth-child(n+6) { animation-delay: calc(var(--motion-stagger) * 4); }
+.workspace-tab-main > svg { transition: transform var(--motion-fast) var(--motion-ease); }
+.workspace-tab-close { transition: background var(--motion-fast) var(--motion-ease), opacity var(--motion-fast) var(--motion-ease), transform var(--motion-fast) var(--motion-ease); }
+.workspace-tab-close:hover { transform: rotate(90deg); }
+.app-bell-dot { animation: ql-m-pulse 2.8s ease-in-out infinite; }
+.app-nav-scrim { animation: ql-m-fade var(--motion-overlay) var(--motion-ease) backwards; }
+.app-popover { transform-origin: top right; animation: ql-m-pop 190ms var(--motion-ease) backwards; }
+
+/* ── Buttons / icon controls micro interactions ───────────────────── */
+.btn > svg, .btn-label > svg { transition: transform var(--motion-fast) var(--motion-ease); }
+.app-icon-btn svg, .icon-btn svg { transition: transform var(--motion-fast) var(--motion-ease); }
+.app-avatar-btn .avatar { transition: transform var(--motion-fast) var(--motion-ease); }
+.metric-glyph { transition: transform var(--motion-base) var(--motion-spring), background var(--motion-fast) var(--motion-ease); }
+.template-use svg { transition: transform var(--motion-fast) var(--motion-ease); }
+@media (hover: hover) and (pointer: fine) {
+  .btn:hover:not(:disabled) { transform: translateY(-1px); }
+  .btn:hover:not(:disabled) > svg, .btn:hover:not(:disabled) .btn-label > svg { transform: translateX(2px); }
+  .icon-btn:hover:not(:disabled) svg, .app-icon-btn:hover:not(:disabled) svg { transform: scale(1.08); }
+  .app-avatar-btn:hover .avatar { transform: scale(1.06); }
+  .metric-card:hover { border-color: var(--line-strong); box-shadow: var(--panel-shadow-hover, var(--panel-shadow)); }
+  .metric-card:hover .metric-glyph { transform: rotate(-6deg) scale(1.08); }
+  .sidebar-link:hover:not(.is-active) > svg { transform: scale(1.08) translateX(1px); }
+  .workspace-tab:hover { transform: translateY(-1px); }
+  .template-card:hover:not(:disabled) .template-use svg { transform: translateX(4px); }
+  .login-submit:hover:not(:disabled) > svg:last-child { transform: translateX(3px); }
+  .login-mode-btn:hover svg, .login-eye:hover svg, .login-demo-fill:hover { transform: translateY(-1px); }
+}
+.btn:active:not(:disabled), .icon-btn:active:not(:disabled), .app-icon-btn:active:not(:disabled) { transform: translateY(1px) scale(.97); }
+.login-submit > svg:last-child, .login-eye svg, .login-mode-btn svg { transition: transform var(--motion-fast) var(--motion-ease); }
+.login-eye { transition: background var(--motion-fast) var(--motion-ease), color var(--motion-fast) var(--motion-ease); }
+.login-demo-fill { transition: background var(--motion-fast) var(--motion-ease), color var(--motion-fast) var(--motion-ease), transform var(--motion-fast) var(--motion-ease); }
+
+/* ── Cards, list items and staged reveals ─────────────────────────── */
+.metric-card { animation: ql-m-rise-sm var(--motion-enter) var(--motion-ease) backwards; }
+.metric-grid > .metric-card:nth-child(2) { animation-delay: calc(var(--motion-stagger) * 1); }
+.metric-grid > .metric-card:nth-child(3) { animation-delay: calc(var(--motion-stagger) * 2); }
+.metric-grid > .metric-card:nth-child(4) { animation-delay: calc(var(--motion-stagger) * 3); }
+.metric-value { font-variant-numeric: tabular-nums; }
+.metric-value > span, .login-stats strong > span { display: inline-block; }
+.quota-item, .activity-item, .node-card, .workload-mobile-card, .deployment-mobile-card, .theme-choice, .template-card,
+.preset-card, .background-card, .demo-choice, .identity-choice, .settings-nav-item { animation: ql-m-rise-sm var(--motion-enter) var(--motion-ease) backwards; }
+:is(.quota-list > .quota-item, .activity-feed > .activity-item, .nodes-grid > .node-card, .template-grid > .template-card, .theme-choice-grid > .theme-choice,
+  .preset-grid > .preset-card, .background-grid > .background-card, .demo-choice-grid > .demo-choice, .identity-grid > .identity-choice,
+  .settings-nav > .settings-nav-item, .workload-mobile-list > .workload-mobile-card, .deployment-mobile-list > .deployment-mobile-card):nth-child(2) { animation-delay: calc(var(--motion-stagger) * 1); }
+:is(.quota-list > .quota-item, .activity-feed > .activity-item, .nodes-grid > .node-card, .template-grid > .template-card, .theme-choice-grid > .theme-choice,
+  .preset-grid > .preset-card, .background-grid > .background-card, .demo-choice-grid > .demo-choice, .identity-grid > .identity-choice,
+  .settings-nav > .settings-nav-item, .workload-mobile-list > .workload-mobile-card, .deployment-mobile-list > .deployment-mobile-card):nth-child(3) { animation-delay: calc(var(--motion-stagger) * 2); }
+:is(.quota-list > .quota-item, .activity-feed > .activity-item, .nodes-grid > .node-card, .template-grid > .template-card, .theme-choice-grid > .theme-choice,
+  .preset-grid > .preset-card, .background-grid > .background-card, .demo-choice-grid > .demo-choice, .identity-grid > .identity-choice,
+  .settings-nav > .settings-nav-item, .workload-mobile-list > .workload-mobile-card, .deployment-mobile-list > .deployment-mobile-card):nth-child(4) { animation-delay: calc(var(--motion-stagger) * 3); }
+:is(.quota-list > .quota-item, .activity-feed > .activity-item, .nodes-grid > .node-card, .template-grid > .template-card, .theme-choice-grid > .theme-choice,
+  .preset-grid > .preset-card, .background-grid > .background-card, .demo-choice-grid > .demo-choice, .identity-grid > .identity-choice,
+  .settings-nav > .settings-nav-item, .workload-mobile-list > .workload-mobile-card, .deployment-mobile-list > .deployment-mobile-card):nth-child(5) { animation-delay: calc(var(--motion-stagger) * 4); }
+:is(.quota-list > .quota-item, .activity-feed > .activity-item, .nodes-grid > .node-card, .template-grid > .template-card, .theme-choice-grid > .theme-choice,
+  .preset-grid > .preset-card, .background-grid > .background-card, .demo-choice-grid > .demo-choice, .identity-grid > .identity-choice,
+  .settings-nav > .settings-nav-item, .workload-mobile-list > .workload-mobile-card, .deployment-mobile-list > .deployment-mobile-card):nth-child(n+6) { animation-delay: calc(var(--motion-stagger) * 5); }
+
+/* rows get a restrained stagger (cap at 8); the remaining rows appear immediately */
+.data-table tbody tr { animation: ql-m-row 320ms var(--motion-ease) backwards; }
+.data-table tbody tr:nth-child(2) { animation-delay: calc(var(--motion-stagger) * .6); }
+.data-table tbody tr:nth-child(3) { animation-delay: calc(var(--motion-stagger) * 1.2); }
+.data-table tbody tr:nth-child(4) { animation-delay: calc(var(--motion-stagger) * 1.8); }
+.data-table tbody tr:nth-child(5) { animation-delay: calc(var(--motion-stagger) * 2.4); }
+.data-table tbody tr:nth-child(6) { animation-delay: calc(var(--motion-stagger) * 3); }
+.data-table tbody tr:nth-child(7) { animation-delay: calc(var(--motion-stagger) * 3.6); }
+.data-table tbody tr:nth-child(8) { animation-delay: calc(var(--motion-stagger) * 4.2); }
+.badge { animation: ql-m-badge var(--motion-base) var(--motion-ease) backwards; }
+.meter-fill { transform-origin: left center; animation: ql-m-meter 640ms var(--motion-ease) backwards; }
+.progress-bar > span, .activity-mark { transition: transform var(--motion-base) var(--motion-spring); }
+
+/* Scroll-linked reveals are progressive enhancement only. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .page-transition .panel {
+      animation: ql-m-rise var(--motion-slow) var(--motion-ease) both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 65%;
+    }
+  }
+}
+
+/* ── Charts ───────────────────────────────────────────────────────── */
+.chart-svg, .sparkline { animation: ql-m-chart-reveal var(--motion-reveal) var(--motion-ease) calc(var(--motion-stagger) * 2) backwards; }
+.spark-area, .chart-area { animation: ql-m-fade 620ms var(--motion-ease) backwards; }
+.chart-dot, .chart-crosshair { transition: transform var(--motion-fast) linear; }
+.chart-dot { transition: transform var(--motion-fast) linear, opacity var(--motion-fast) var(--motion-ease); }
+
+/* ── Login entrance + states ──────────────────────────────────────── */
+.login-ambient { animation: ql-m-fade var(--motion-hero) var(--motion-ease) backwards; }
+.login-top { animation: ql-m-down 520ms var(--motion-ease) backwards; }
+.login-story-copy h1 { animation: ql-m-rise var(--motion-hero) var(--motion-ease) backwards; }
+.login-story-desc { animation: ql-m-rise 520ms var(--motion-ease) calc(var(--motion-stagger) * 2.5) backwards; }
+.login-stats { animation: ql-m-rise 520ms var(--motion-ease) calc(var(--motion-stagger) * 4.5) backwards; }
+.login-orbit-wrap { animation: ql-m-orbit-in var(--motion-reveal) var(--motion-ease) calc(var(--motion-stagger) * 4.5) backwards; }
+.login-card { animation: ql-m-rise 640ms var(--motion-ease) calc(var(--motion-stagger) * 2) backwards; }
+.login-card-head { animation: ql-m-rise-sm 480ms var(--motion-ease) calc(var(--motion-stagger) * 5) backwards; }
+.login-form { animation: ql-m-rise-sm 480ms var(--motion-ease) calc(var(--motion-stagger) * 6) backwards; }
+.login-demo-row { animation: ql-m-rise-sm 480ms var(--motion-ease) calc(var(--motion-stagger) * 8) backwards; }
+.login-or { animation: ql-m-fade 400ms var(--motion-ease) calc(var(--motion-stagger) * 9) backwards; }
+.login-alt-actions { animation: ql-m-rise-sm 480ms var(--motion-ease) calc(var(--motion-stagger) * 10) backwards; }
+.login-note { animation: ql-m-fade 420ms var(--motion-ease) calc(var(--motion-stagger) * 12) backwards; }
+.login-footer { animation: ql-m-fade 500ms var(--motion-ease) calc(var(--motion-stagger) * 13) backwards; }
+.login-field { animation: ql-m-rise-sm 400ms var(--motion-ease) backwards; }
+.login-form > .login-field:nth-of-type(2) { animation-delay: calc(var(--motion-stagger) * 1.8); }
+.login-submit { animation: ql-m-rise-sm 420ms var(--motion-ease) calc(var(--motion-stagger) * 4) backwards; }
+.login-error { animation: ql-m-shake 340ms var(--motion-ease) backwards; }
+.login-skin-btn { transition: transform var(--motion-fast) var(--motion-ease), border-color var(--motion-fast) var(--motion-ease), box-shadow var(--motion-fast) var(--motion-ease); }
+.login-skin-btn.is-active { animation: ql-m-badge 260ms var(--motion-spring) backwards; }
+
+/* ── Deploy wizard step change ─────────────────────────────────────── */
+.deploy-step { animation: ql-m-rise-sm 320ms var(--motion-ease) backwards; }
+.deploy-template-grid > .deploy-template { animation: ql-m-rise-sm 300ms var(--motion-ease) backwards; }
+.deploy-template-grid > .deploy-template:nth-child(2) { animation-delay: calc(var(--motion-stagger) * .8); }
+.deploy-template-grid > .deploy-template:nth-child(3) { animation-delay: calc(var(--motion-stagger) * 1.6); }
+.deploy-template-grid > .deploy-template:nth-child(4) { animation-delay: calc(var(--motion-stagger) * 2.4); }
+
+/* ── Hero float / accents ─────────────────────────────────────────── */
+.dash-hero-orb-a { animation: ql-m-float 5.5s ease-in-out infinite alternate; }
+.dash-hero-orb-b { animation: ql-m-float 6.5s ease-in-out infinite alternate-reverse; }
+.dash-hero-btn svg { transition: transform var(--motion-fast) var(--motion-ease); }
+.dash-hero-btn:hover:not(:disabled) svg { transform: translateX(2px); }
+
+/* ── Overlays, command palette and toasts ─────────────────────────── */
+.modal-layer, .drawer-layer { animation: ql-m-fade var(--motion-overlay) var(--motion-ease) backwards; }
+.modal { animation: ql-m-pop-center 300ms var(--motion-ease) backwards; }
+.drawer { animation: drawer-in 290ms var(--motion-ease) backwards; }
+.modal-icon { animation: ql-m-pop var(--motion-enter) var(--motion-spring) calc(var(--motion-stagger) * 3) backwards; }
+.command-layer { animation: ql-m-fade var(--motion-overlay) var(--motion-ease) backwards; }
+.command-dialog { animation: ql-m-pop 260ms var(--motion-ease) backwards; transform-origin: 50% 0%; }
+.command-results > div > .command-item { animation: ql-m-row 260ms var(--motion-ease) backwards; }
+.command-results > div:nth-child(2) > .command-item { animation-delay: calc(var(--motion-stagger) * .5); }
+.command-results > div:nth-child(3) > .command-item { animation-delay: calc(var(--motion-stagger) * 1); }
+.command-results > div:nth-child(4) > .command-item { animation-delay: calc(var(--motion-stagger) * 1.5); }
+.command-results > div:nth-child(5) > .command-item { animation-delay: calc(var(--motion-stagger) * 2); }
+.command-results > div:nth-child(6) > .command-item { animation-delay: calc(var(--motion-stagger) * 2.5); }
+.command-results > div:nth-child(n+7) > .command-item { animation-delay: calc(var(--motion-stagger) * 3); }
+.command-close svg, .toast-close svg { transition: transform var(--motion-fast) var(--motion-ease); }
+.command-close:hover svg, .toast-close:hover svg { transform: rotate(90deg); }
+.row-menu { animation: ql-m-pop var(--motion-overlay) var(--motion-ease) backwards; }
+.bulk-bar { animation: ql-m-bulk-in 260ms var(--motion-ease) backwards; }
+.toast { animation: toast-in 240ms var(--motion-ease) backwards, ql-m-toast-out 280ms var(--motion-exit) 4.85s forwards; }
+.toast-icon { animation: ql-m-pop 360ms var(--motion-spring) calc(var(--motion-stagger) * 1) backwards; }
+
+/* ── Reduced motion is authoritative and comes last ──────────────── */
+html[data-motion="reduced"] *, html[data-motion="reduced"] *::before, html[data-motion="reduced"] *::after {
+  animation: none !important; transition-duration: .001ms !important; transition-delay: 0s !important; scroll-behavior: auto !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition-duration: .001ms !important; transition-delay: 0s !important; scroll-behavior: auto !important; }
+}

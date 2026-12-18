@@ -4,7 +4,7 @@
 #  一般不用手改：同目录的 install.sh / install.ps1 会生成 .env
 #  并调用这份文件。想手动跑：
 #
-#     AD_TAG=3.3.0 AD_HOST_PORT=8848 \
+#     AD_TAG=3.4.0 AD_HOST_PORT=8848 \
 #     AD_DOWNLOAD_HOST=/volume1/video/anime \
 #     docker compose -f compose.release.yml --env-file .env up -d
 #
@@ -12,7 +12,7 @@
 # ============================================================
 services:
   anime-downloader:
-    image: "ghcr.io/wangmou1406/moanime:${AD_TAG:-3.3.0}"
+    image: "ghcr.io/wangmou1406/moanime:${AD_TAG:-3.4.0}"
     container_name: "${AD_CONTAINER_NAME:-anime-downloader}"
     restart: unless-stopped
 

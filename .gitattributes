@@ -28,3 +28,6 @@ static/vendor/** -text
 *.ico binary
 *.mp4 binary
 *.ts binary
+
+# TypeScript 源文件不是 MPEG-TS 视频，覆盖上面的 *.ts binary
+source/webui/**/*.ts text eol=lf diff merge
