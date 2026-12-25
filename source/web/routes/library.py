@@ -9,7 +9,7 @@ import re
 import shutil
 import subprocess
 from flask import Response, request, send_file
-from core.config import DATA_DIR, config
+from core.config import DATA_DIR, config, path_is_inside
 from core.database import db
 from core.download_engine import find_ffmpeg
 from sources.manager import source_manager
@@ -133,49 +133,116 @@ def _find_danmaku(video_path: str) -> list:
     return out
 
 
+_LIBRARY_VIDEO_EXTS = (".mp4", ".mkv", ".ts", ".avi", ".flv", ".webm", ".m4v", ".rmvb")
+_LIBRARY_LABELS = {"anime": "番剧", "movie": "电影", "tv": "电视剧"}
+
+
+def _library_roots():
+    """媒体库扫描根：番剧 + 电影 + 电视剧（同一物理目录只保留第一个）。"""
+    out, seen = [], set()
+    for media_type, path in config.video_roots().items():
+        root = os.path.abspath(path)
+        key = os.path.normcase(root)
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append((media_type, root))
+    return out
+
+
+def _library_media_type(path: str, roots=None) -> str:
+    """按文件路径推断媒体类型（最长匹配的根优先）。"""
+    best_type, best_len = "anime", -1
+    for media_type, root in (roots or _library_roots()):
+        if path_is_inside(path, root) and len(root) > best_len:
+            best_type, best_len = media_type, len(root)
+    return best_type
+
+
+def _library_root_keys():
+    keys = {os.path.normcase(os.path.abspath(p)) for _t, p in _library_roots()}
+    keys.add(os.path.normcase(os.path.abspath(config.music_dir())))
+    return keys
+
+
+def _scan_library_video_files(folder: str, others=None):
+    """列出一个文件夹（递归）下的视频文件；跳过排除文件夹与其它媒体根目录。"""
+    files = []
+    if not os.path.isdir(folder):
+        return files
+    others = _library_root_keys() if others is None else others
+    for root, dirs, filenames in os.walk(folder):
+        dirs[:] = sorted(
+            d for d in dirs
+            if not d.startswith(".")
+            and not config.is_excluded(os.path.join(root, d))
+            and os.path.normcase(os.path.abspath(os.path.join(root, d))) not in others
+        )
+        for filename in filenames:
+            if filename.startswith("."):
+                continue
+            if os.path.splitext(filename)[1].lower() not in _LIBRARY_VIDEO_EXTS:
+                continue
+            full = os.path.join(root, filename)
+            try:
+                files.append({"name": filename, "path": full,
+                              "size": os.path.getsize(full),
+                              "mtime": os.path.getmtime(full)})
+            except OSError:
+                continue
+    return files
+
+
 @api.get("/library")
 def library():
     base = config.download_dir()
+    roots = _library_roots()
+    others = _library_root_keys()
     history = db.list_history()
     known = {}
     for item in history:
-        key = item.get("anime_name") or "未分类"
-        entry = known.setdefault(key, {"anime_name": key, "episodes": [], "size": 0,
+        path = item.get("path") or ""
+        if path and config.is_excluded(path):
+            continue
+        media_type = _library_media_type(path, roots)
+        key = (media_type, item.get("anime_name") or "未分类")
+        entry = known.setdefault(key, {"anime_name": key[1], "media_type": media_type,
+                                       "media_type_label": _LIBRARY_LABELS[media_type],
+                                       "episodes": [], "size": 0,
                                        "source": item.get("source")})
         episode = dict(item)
-        episode["exists"] = os.path.exists(item.get("path") or "")
-        episode["size"] = episode.get("size") or (os.path.getsize(item["path"])
+        episode["exists"] = os.path.exists(path)
+        episode["size"] = episode.get("size") or (os.path.getsize(path)
                                                   if episode["exists"] else 0)
-        episode["subtitles"] = _find_subtitles(item.get("path") or "")
-        episode["danmaku"] = _find_danmaku(item.get("path") or "")
+        episode["subtitles"] = _find_subtitles(path)
+        episode["danmaku"] = _find_danmaku(path)
         entry["episodes"].append(episode)
         entry["size"] += episode["size"] or 0
 
-    # 扫描下载目录里存在但历史库没有的文件夹
+    # 扫描各个媒体目录：顶层子目录一部；根目录下的散装视频逐个当条目（适合电影）
     scanned = []
-    if os.path.isdir(base):
-        for name in sorted(os.listdir(base)):
-            path = os.path.join(base, name)
-            if not os.path.isdir(path) or name.startswith("."):
+    for media_type, root in roots:
+        if not os.path.isdir(root) or config.is_excluded(root):
+            continue
+        try:
+            top_names = sorted(os.listdir(root))
+        except OSError:
+            continue
+        for name in top_names:
+            path = os.path.join(root, name)
+            if name.startswith(".") or not os.path.isdir(path):
                 continue
-            files = []
-            for root, _dirs, filenames in os.walk(path):
-                for filename in filenames:
-                    if filename.startswith("."):
-                        continue
-                    if os.path.splitext(filename)[1].lower() in (
-                            ".mp4", ".mkv", ".ts", ".avi", ".flv", ".webm", ".m4v", ".rmvb"):
-                        full = os.path.join(root, filename)
-                        try:
-                            files.append({"name": filename, "path": full,
-                                          "size": os.path.getsize(full),
-                                          "mtime": os.path.getmtime(full)})
-                        except OSError:
-                            continue
+            if config.is_excluded(path):
+                continue
+            if os.path.normcase(os.path.abspath(path)) in others:
+                continue  # 默认的 电影/电视剧/音乐 子目录不是番剧
+            files = _scan_library_video_files(path, others)
             if not files:
                 continue
             scanned.append({
                 "anime_name": name,
+                "media_type": media_type,
+                "media_type_label": _LIBRARY_LABELS[media_type],
                 "path": path,
                 "episodes": [{"episode_name": os.path.splitext(f["name"])[0], "path": f["path"],
                               "size": f["size"], "exists": True, "added_at": f["mtime"],
@@ -185,10 +252,41 @@ def library():
                 "size": sum(f["size"] for f in files),
                 "scanned": True,
             })
+        try:
+            loose = sorted(os.listdir(root))
+        except OSError:
+            loose = []
+        for filename in loose:
+            full = os.path.join(root, filename)
+            if not os.path.isfile(full) or filename.startswith("."):
+                continue
+            if os.path.splitext(filename)[1].lower() not in _LIBRARY_VIDEO_EXTS:
+                continue
+            if config.is_excluded(full):
+                continue
+            try:
+                size, mtime = os.path.getsize(full), os.path.getmtime(full)
+            except OSError:
+                continue
+            stem = os.path.splitext(filename)[0]
+            scanned.append({
+                "anime_name": stem,
+                "media_type": media_type,
+                "media_type_label": _LIBRARY_LABELS[media_type],
+                "path": full,
+                "episodes": [{"episode_name": stem, "path": full, "size": size,
+                              "exists": True, "added_at": mtime,
+                              "subtitles": _find_subtitles(full),
+                              "danmaku": _find_danmaku(full)}],
+                "size": size,
+                "scanned": True,
+            })
 
     merged = {}
     for entry in list(known.values()) + scanned:
-        key = entry["anime_name"]
+        entry.setdefault("media_type", "anime")
+        entry.setdefault("media_type_label", _LIBRARY_LABELS.get(entry["media_type"], "番剧"))
+        key = (entry.get("media_type") or "anime", entry["anime_name"])
         # 过滤掉「文件已不在磁盘」的历史记录，避免媒体库里出现幽灵条目
         entry["episodes"] = [e for e in entry["episodes"] if e.get("exists")]
         if not entry["episodes"]:
@@ -203,13 +301,16 @@ def library():
         else:
             merged[key] = entry
 
-    items = sorted(merged.values(), key=lambda item: item["anime_name"])
+    items = sorted(merged.values(), key=lambda item: (item.get("media_type") or "anime", item["anime_name"]))
     for item in items:
         item["episode_count"] = len(item["episodes"])
         item["episodes"].sort(key=lambda e: str(e.get("episode_name")))
+    counts = {t: sum(1 for it in items if it.get("media_type") == t) for t in ("anime", "movie", "tv")}
     return ok({"download_dir": base, "items": items,
+               "media_dirs": {t: p for t, p in roots},
+               "media_count": counts,
+               "exclude_dirs": config.exclude_dirs(),
                "total_size": sum(item["size"] for item in items)})
-
 
 @api.route("/library/clean-missing", methods=["GET", "POST"])
 def library_clean_missing():
@@ -1034,18 +1135,27 @@ def library_delete_anime():
     if busy:
         return fail("这部番还有 %d 个任务在下载/排队/暂停，先停掉再删" % len(busy), 409)
 
-    base = os.path.abspath(config.download_dir())
+    media_type = str(data.get("media_type") or "anime")
+    roots = config.video_roots()
+    base = os.path.abspath(roots.get(media_type) or roots["anime"])
     removed_files = 0
     removed_bytes = 0
     folder_deleted = ""
 
     if delete_file:
         folder = os.path.abspath(os.path.join(base, anime_name))
-        # 只允许删下载目录下的一级子目录，防止 ../ 或空名字把整个下载目录带走
+        # 只允许删媒体根目录下的一级子目录，防止 ../ 或空名字把整个目录带走
         if os.path.dirname(folder) != base or not os.path.isdir(folder):
-            return fail("找不到这部番的文件夹：%s" % folder, 404)
-        if not _inside_download_dir(folder) or folder == base:
-            return fail("拒绝删除下载目录本身", 403)
+            return fail("找不到这个剧集/电影的文件夹：%s" % folder, 404)
+        if not _inside_media_dirs(folder) or folder == base:
+            return fail("拒绝删除媒体目录本身", 403)
+        if config.is_excluded(folder):
+            return fail("该路径位于排除文件夹中，已拒绝删除。", 403)
+        for walk_root, walk_dirs, walk_files in os.walk(folder):
+            for entry_name in list(walk_dirs) + list(walk_files):
+                if config.is_excluded(os.path.join(walk_root, entry_name)):
+                    return fail("要删除的文件夹里包含排除文件夹，已拒绝：%s"
+                                % os.path.join(walk_root, entry_name), 403)
         for root, _dirs, files in os.walk(folder):
             for name in files:
                 try:
@@ -1061,7 +1171,7 @@ def library_delete_anime():
 
         # 去重回收站里同一部番的也一起清掉
         dup_folder = os.path.join(base, "_重复", anime_name)
-        if os.path.isdir(dup_folder) and _inside_download_dir(dup_folder):
+        if os.path.isdir(dup_folder) and _inside_media_dirs(dup_folder) and not config.is_excluded(dup_folder):
             try:
                 shutil.rmtree(dup_folder)
             except OSError as exc:
@@ -1091,8 +1201,10 @@ def library_delete():
     removed = 0
     for path in paths:
         path = os.path.abspath(path)
-        if not _inside_download_dir(path):
-            return fail("只能删除下载目录内的文件：%s" % path, 403)
+        if config.is_excluded(path):
+            return fail("该路径在排除文件夹内，已拒绝删除：%s" % path, 403)
+        if not _inside_media_dirs(path):
+            return fail("只能删除媒体目录内的文件：%s" % path, 403)
         if delete_file and os.path.isfile(path):
             try:
                 os.remove(path)
@@ -1106,13 +1218,9 @@ def library_delete():
     return ok({"removed": removed})
 
 
-def _inside_download_dir(path: str) -> bool:
-    base = os.path.abspath(config.download_dir())
-    target = os.path.abspath(path)
-    try:
-        return os.path.commonpath([base, target]) == base
-    except ValueError:
-        return False
+def _inside_media_dirs(path: str) -> bool:
+    """path 是否在 番剧/电影/电视剧 三个媒体根目录之一内。"""
+    return any(path_is_inside(path, root) for root in config.video_roots().values())
 
 
 @api.get("/library/stream")

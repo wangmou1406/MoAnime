@@ -2,7 +2,7 @@
 # ============================================================
 #  动漫下载机 · Docker 一键部署（Linux / macOS / NAS）
 #  ------------------------------------------------------------
-#  默认拉发布镜像 ghcr.io/wangmou1406/moanime:3.4.0，不需要项目源码：
+#  默认拉发布镜像 ghcr.io/wangmou1406/moanime:3.4.1，不需要项目源码：
 #
 #     sh install.sh                       # 装到 ./moanime，端口 8848
 #     sh install.sh --dir /opt/moanime --port 18848 \
@@ -17,7 +17,7 @@
 # ============================================================
 set -eu
 
-TAG="${AD_TAG:-3.4.0}"
+TAG="${AD_TAG:-3.4.1}"
 PORT="${AD_HOST_PORT:-8848}"
 NAME="${AD_CONTAINER_NAME:-anime-downloader}"
 WORK_DIR=""
@@ -33,7 +33,7 @@ usage() {
   --port <端口>       宿主机端口，默认 8848
   --downloads <路径>  视频/字幕/音乐的宿主机目录，默认 <安装目录>/downloads
   --data <路径>       数据库/设置/日志的宿主机目录，默认 <安装目录>/data
-  --tag <版本>        镜像标签，默认 3.4.0
+  --tag <版本>        镜像标签，默认 3.4.1
   --name <容器名>     容器名，默认 anime-downloader
   --build             改为从当前仓库源码构建（需要 source/ 目录）
   -h, --help          显示这份帮助

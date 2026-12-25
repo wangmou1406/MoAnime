@@ -399,13 +399,16 @@ def scan_music() -> dict:
     items = []
     if os.path.isdir(root):
         for dirpath, dirnames, filenames in os.walk(root):
-            dirnames[:] = sorted(name for name in dirnames if not name.startswith("."))
+            dirnames[:] = sorted(name for name in dirnames if not name.startswith(".")
+                                    and not config.is_excluded(os.path.join(dirpath, name)))
             for name in sorted(filenames):
                 ext = os.path.splitext(name)[1].lower()
                 if ext not in AUDIO_EXTS:
                     continue
                 full = os.path.join(dirpath, name)
                 if not os.path.isfile(full):
+                    continue
+                if config.is_excluded(full):
                     continue
                 base, _ = os.path.splitext(full)
                 is_root = os.path.normcase(dirpath) == os.path.normcase(root)

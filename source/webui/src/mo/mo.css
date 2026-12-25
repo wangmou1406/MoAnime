@@ -314,3 +314,68 @@
 @media (prefers-reduced-motion: reduce) {
   .mo-spinner, .spin { animation: none; }
 }
+
+
+/* ============ 3.4.1：目录选择 / 排除文件夹 / 更新 / 间距 ============ */
+.mo-folder-control { display: flex; gap: 6px; align-items: center; }
+.mo-folder-control .input { flex: 1; min-width: 0; }
+.mo-library-tabs { margin: 0 0 14px; }
+.mo-exclude-list { display: flex; flex-direction: column; gap: 6px; }
+.mo-exclude-row { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 10px; border: 1px solid var(--line-soft); background: var(--panel-2); }
+.mo-exclude-row code { flex: 1; min-width: 0; font-size: 12px; word-break: break-all; }
+.mo-exclude-row svg { flex: none; color: var(--text-3); }
+
+.mo-picker { display: flex; gap: 16px; min-height: 360px; }
+.mo-picker-side { width: 168px; flex: none; display: flex; flex-direction: column; gap: 4px; border-right: 1px solid var(--line); padding-right: 12px; }
+.mo-picker-side-title { font-size: 11.5px; color: var(--text-3); padding: 0 8px 6px; }
+.mo-picker-shortcut { display: flex; align-items: center; gap: 7px; padding: 8px 10px; border-radius: 10px; border: 0; background: transparent; color: var(--text-2); font-size: 12.5px; cursor: pointer; text-align: left; }
+.mo-picker-shortcut:hover { background: var(--accent-soft); color: var(--text); }
+.mo-picker-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.mo-picker-bar { display: flex; align-items: center; gap: 8px; }
+.mo-picker-path { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; padding: 6px 10px; border-radius: 9px; background: var(--accent-soft); }
+.mo-picker-free { font-size: 11.5px; color: var(--text-3); white-space: nowrap; }
+.mo-picker-list { flex: 1; min-height: 240px; max-height: 44vh; overflow-y: auto; border: 1px solid var(--line); border-radius: 12px; padding: 6px; display: flex; flex-direction: column; gap: 2px; }
+.mo-picker-row { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 9px; border: 0; background: transparent; color: var(--text); font-size: 13px; text-align: left; cursor: pointer; }
+.mo-picker-row:hover { background: var(--accent-soft); }
+.mo-picker-row svg { color: var(--accent); flex: none; }
+.mo-picker-row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mo-picker-empty { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 36px 12px; color: var(--text-3); font-size: 12.5px; }
+.mo-picker-mkdir { display: flex; gap: 6px; align-items: center; }
+.mo-picker-mkdir .input { flex: 1; min-width: 0; }
+
+.mo-update-latest { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-2); padding: 4px 0; }
+.mo-update-latest svg { color: #2a9a70; }
+.mo-update-available { display: flex; flex-direction: column; gap: 8px; }
+.mo-update-headline { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.mo-update-notes { max-height: 180px; overflow: auto; white-space: pre-wrap; font-size: 12px; line-height: 1.6; background: var(--panel-2); border-radius: 10px; padding: 12px 14px; border: 1px solid var(--line-soft); margin: 0; }
+.mo-update-download { display: flex; flex-direction: column; gap: 8px; }
+.mo-update-progress { display: flex; align-items: center; gap: 10px; }
+.mo-update-progress .mo-meter { flex: 1; margin: 0; }
+.mo-update-downloaded { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.mo-update-okline { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--text-2); }
+.mo-update-manual pre { padding: 10px 12px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--line-soft); font-size: 12px; }
+
+/* 间距统一：设置面板 / 表单网格 / 标签页 / 工具行更舒展 */
+.mo-settings-groups { gap: 16px; }
+.mo-settings-group { padding: 20px 24px; }
+.mo-settings-group > .panel-head { margin-bottom: 14px; }
+.mo-settings-grid { gap: 16px 22px; }
+.mo-set-field { gap: 6px; }
+.mo-settings-tabs { gap: 8px; margin-bottom: 18px; }
+.mo-toolbar-row { margin: 14px 0 16px; gap: 10px; }
+.mo-empty-line { padding: 16px 4px; }
+.mo-lib-head { gap: 12px; }
+.mo-lib-ops { gap: 8px; }
+.mo-task-list { gap: 10px; }
+.mo-source-list { gap: 12px; }
+.mo-anime-list { gap: 12px; }
+
+@media (max-width: 760px) {
+  .mo-picker { flex-direction: column; min-height: 0; }
+  .mo-picker-side { width: auto; flex-direction: row; flex-wrap: wrap; border-right: 0; border-bottom: 1px solid var(--line); padding-right: 0; padding-bottom: 10px; }
+  .mo-picker-side-title { flex-basis: 100%; }
+  .mo-picker-list { max-height: 34vh; min-height: 170px; }
+  .mo-settings-group { padding: 16px; }
+  .mo-folder-control { flex-wrap: wrap; }
+  .mo-folder-control .btn { width: 100%; justify-content: center; }
+}

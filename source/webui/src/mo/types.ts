@@ -63,9 +63,11 @@ export interface LibraryEpisode {
 export interface LibraryItem {
   anime_name: string; episode_count: number; size: number;
   source?: string; episodes: LibraryEpisode[];
+  media_type?: 'anime' | 'movie' | 'tv' | string; media_type_label?: string;
 }
 export interface LibraryData {
   download_dir: string; items: LibraryItem[]; total_size: number;
+  media_dirs?: Record<string, string>; media_count?: Record<string, number>; exclude_dirs?: string[];
 }
 
 export interface LogEntry {
@@ -121,3 +123,10 @@ export interface Stats {
 }
 
 export type Settings = Record<string, any>;
+
+
+export interface FsEntry { name: string; path: string; is_dir: boolean }
+export interface FsList {
+  path: string; parent?: string; is_drive_list?: boolean; entries: FsEntry[];
+  writable?: boolean; free?: { total?: number; used?: number; free?: number } | null;
+}

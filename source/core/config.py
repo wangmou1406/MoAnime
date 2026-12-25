@@ -60,7 +60,7 @@ _migrate_database_name()
 
 # 这个版本号同时用作静态资源的缓存清除参数（templates/index.html 里的 ?v=），
 # 前端有重要改动时顺手加一，确保用户一定拿到新文件而不是缓存的旧版。
-VERSION = "3.4.0"
+VERSION = "3.4.1"
 APP_NAME = "动漫下载机"                 # 界面显示用中文名
 APP_NAME_EN = "Anime Downloader"        # 对应英文名
 MUSIC_DIR_HINT = "音乐"                 # 音乐目录默认子目录名
@@ -82,6 +82,15 @@ DEFAULT_SETTINGS = {
     "organize_by_anime": True,          # 每部动漫一个文件夹
     "skip_existing": True,              # 已存在文件自动跳过
     "filename_max_length": 120,
+
+    # 按媒体类型分开的目录：番剧=download_dir，电影/电视剧是媒体库扫描使用的目录。
+    # 留空时：电影 -> <download_dir>/电影，电视剧 -> <download_dir>/电视剧。
+    "movie_dir": "",
+    "tv_dir": "",
+    # 「排除文件夹」：这些目录（含子目录）不参与媒体库/音乐扫描、整理、去重，
+    # 也拒绝删除类操作。每项一个绝对路径。
+    "exclude_dirs": [],
+
 
     # 并发与网络
     "concurrent_tasks": 3,              # 同时下载的任务(剧集)数
@@ -163,6 +172,27 @@ DEFAULT_SETTINGS = {
     "disclaimer_accepted": False,
     "disclaimer_version": 0,            # 条款版本号；改条款内容时可提高以强制重新确认
 }
+
+
+
+def _norm_local_path(path: str) -> str:
+    """把路径规范成可比较的形式（去尾部斜杠、Windows 下不区分大小写/正反斜杠）。"""
+    text = str(path or "").strip()
+    if not text:
+        return ""
+    return os.path.normcase(os.path.abspath(os.path.expanduser(text)))
+
+
+def path_is_inside(path: str, base: str) -> bool:
+    """path 是否位于 base 内（含 base 本身）；跨盘符等无法比较时返回 False。"""
+    p, b = _norm_local_path(path), _norm_local_path(base)
+    if not p or not b:
+        return False
+    try:
+        return os.path.commonpath([p, b]) == b
+    except ValueError:
+        return False
+
 
 _LOCK = threading.RLock()
 
@@ -349,6 +379,63 @@ class Config:
         path = (self.get("music_dir") or "").strip()
         fallback = os.path.join(self.download_dir(), MUSIC_DIR_HINT)
         return self._usable_dir(path or fallback, "音乐目录", fallback)
+
+    def movie_dir(self) -> str:
+        path = (self.get("movie_dir") or "").strip()
+        fallback = os.path.join(self.download_dir(), "电影")
+        return self._usable_dir(path or fallback, "电影目录", fallback)
+
+    def tv_dir(self) -> str:
+        path = (self.get("tv_dir") or "").strip()
+        fallback = os.path.join(self.download_dir(), "电视剧")
+        return self._usable_dir(path or fallback, "电视剧目录", fallback)
+
+    def video_roots(self) -> dict:
+        """三类视频的根目录（番剧 = 原 download_dir）。"""
+        return {"anime": self.download_dir(), "movie": self.movie_dir(), "tv": self.tv_dir()}
+
+    def exclude_dirs(self) -> list:
+        """规范化后的排除文件夹列表（去重、禁空）。"""
+        raw = self.get("exclude_dirs")
+        if isinstance(raw, str):
+            raw = [line.strip() for line in raw.splitlines()]
+        if not isinstance(raw, (list, tuple)):
+            return []
+        out, seen = [], set()
+        for item in raw:
+            text = str(item or "").strip()
+            if not text:
+                continue
+            key = _norm_local_path(text)
+            if key in seen:
+                continue
+            seen.add(key)
+            out.append(os.path.abspath(os.path.expanduser(text)))
+        return out
+
+    def is_excluded(self, path: str) -> bool:
+        """path 是否在任一排除文件夹内（含其自身）。"""
+        return any(path_is_inside(path, folder) for folder in self.exclude_dirs())
+
+    def ignored_scan_dirs(self) -> list:
+        """扫描/整理番剧根目录时，除了 exclude_dirs 还要跳过的子目录。
+
+        movie_dir / tv_dir / music_dir 默认就在 download_dir 下；如果把它们当普通子目录扫，
+        电影会被当成一部「番剧」、音乐目录会被拿去整理/去重。这里把落在番剧根里的
+        这三类目录挑出来，供扫描器剪枝。"""
+        base = self.download_dir()
+        base_key = _norm_local_path(base)
+        out = []
+        for path in (self.movie_dir(), self.tv_dir(), self.music_dir()):
+            if _norm_local_path(path) != base_key and path_is_inside(path, base):
+                out.append(path)
+        return out
+
+    def is_scan_ignored(self, path: str) -> bool:
+        """扫描/整理时这个目录是否应跳过（排除文件夹 + 内嵌的其他媒体目录）。"""
+        if self.is_excluded(path):
+            return True
+        return any(path_is_inside(path, folder) for folder in self.ignored_scan_dirs())
 
     def temp_dir(self) -> str:
         path = self.get("temp_dir") or DEFAULT_SETTINGS["temp_dir"]

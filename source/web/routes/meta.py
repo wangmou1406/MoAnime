@@ -86,6 +86,31 @@ def _disk_free(path: str):
         return None
 
 
+@api.post("/fs/mkdir")
+def fs_mkdir():
+    """路径选择器的「新建文件夹」：在给定父目录下建一个一级子目录。"""
+    data = body()
+    parent = (data.get("path") or "").strip()
+    name = str(data.get("name") or "").strip()
+    if not parent or not name:
+        return fail("缺少父目录或文件夹名称")
+    if name in (".", "..") or any(ch in name for ch in ("/", "\\", "\x00")):
+        return fail("文件夹名称不能包含路径分隔符")
+    parent = os.path.abspath(os.path.expanduser(parent))
+    if not os.path.isdir(parent):
+        return fail("父目录不存在：%s" % parent, 404)
+    target = os.path.join(parent, name)
+    if os.path.exists(target):
+        if os.path.isdir(target):
+            return ok({"path": target, "name": name, "existed": True})
+        return fail("同名文件已存在：%s" % target, 409)
+    try:
+        os.makedirs(target)
+    except OSError as exc:
+        return fail("新建文件夹失败：%s" % exc, 500)
+    return ok({"path": target, "name": name, "existed": False})
+
+
 @api.route("/fs/open", methods=["GET", "POST"])
 def fs_open():
     """在系统文件管理器里打开目录。"""

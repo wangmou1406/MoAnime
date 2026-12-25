@@ -17,6 +17,10 @@ function epNumber(name: string): number | undefined {
   return Number.isFinite(n) ? n : undefined;
 }
 
+function libKey(item: LibraryItem) { return (item.media_type || 'anime') + ':' + item.anime_name; }
+
+const MEDIA_FILTERS: Array<[string, string]> = [['all', '全部'], ['anime', '番剧'], ['movie', '电影'], ['tv', '电视剧']];
+
 export function LibraryPage() {
   const { library, loadLibrary, refreshTasks, openVideo, toast, confirm } = useMo();
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
@@ -29,15 +33,19 @@ export function LibraryPage() {
   const [dedupLoading, setDedupLoading] = useState(false);
   const [deletingAnime, setDeletingAnime] = useState<LibraryItem | null>(null);
   const [deleteAnimeFile, setDeleteAnimeFile] = useState(false);
+  const [mediaFilter, setMediaFilter] = useState('all');
 
   useEffect(() => { void loadLibrary(); }, [loadLibrary]);
 
-  const items = library?.items || [];
-  const totalEpisodes = items.reduce((n, it) => n + it.episode_count, 0);
-  const missingCount = items.reduce((n, it) => n + it.episodes.filter((e) => e.exists === false).length, 0);
+  const allItems = library?.items || [];
+  const typeCounts: Record<string, number> = { all: allItems.length, anime: 0, movie: 0, tv: 0 };
+  allItems.forEach((it) => { const ty = it.media_type || 'anime'; typeCounts[ty] = (typeCounts[ty] || 0) + 1; });
+  const items = mediaFilter === 'all' ? allItems : allItems.filter((it) => (it.media_type || 'anime') === mediaFilter);
+  const totalEpisodes = allItems.reduce((n, it) => n + it.episode_count, 0);
+  const missingCount = allItems.reduce((n, it) => n + it.episodes.filter((e) => e.exists === false).length, 0);
 
-  const toggleExpand = (name: string) => {
-    setExpanded((prev) => { const next = new Set(prev); if (next.has(name)) next.delete(name); else next.add(name); return next; });
+  const toggleExpand = (key: string) => {
+    setExpanded((prev) => { const next = new Set(prev); if (next.has(key)) next.delete(key); else next.add(key); return next; });
   };
 
   const playFrom = (item: LibraryItem, index: number) => {
@@ -92,7 +100,7 @@ export function LibraryPage() {
   const doDeleteAnime = async () => {
     if (!deletingAnime) return;
     setBusy('delanime');
-    const res = await api<any>('/api/library/delete-anime', 'POST', { anime_name: deletingAnime.anime_name, delete_file: deleteAnimeFile });
+    const res = await api<any>('/api/library/delete-anime', 'POST', { anime_name: deletingAnime.anime_name, media_type: deletingAnime.media_type || 'anime', delete_file: deleteAnimeFile });
     setBusy('');
     if (!res.ok) { toast('删除失败', res.error, 'danger'); return; }
     const d = res.data || {};
@@ -151,7 +159,7 @@ export function LibraryPage() {
 
   return (
     <>
-      <PageHeader kicker="媒体" title="番剧库" description={'下载目录里的 ' + items.length + ' 部番 · ' + totalEpisodes + ' 集 · ' + sizeText(library?.total_size) + (missingCount ? ' · ' + missingCount + ' 集缺失' : '')}
+      <PageHeader kicker="媒体" title="媒体库" description={'番剧 ' + typeCounts.anime + ' 部 · 电影 ' + typeCounts.movie + ' 部 · 电视剧 ' + typeCounts.tv + ' 部 · 共 ' + totalEpisodes + ' 集 · ' + sizeText(library?.total_size) + (missingCount ? ' · ' + missingCount + ' 集缺失' : '')}
         actions={<>
           <button type="button" className="btn btn-secondary btn-sm" onClick={() => void loadLibrary()}><RefreshCw size={15} /> 重新扫描</button>
           <button type="button" className="btn btn-secondary btn-sm" onClick={() => void openOrganize()}><Wand2 size={15} /> 自动整理</button>
@@ -159,22 +167,33 @@ export function LibraryPage() {
           <button type="button" className="btn btn-secondary btn-sm" onClick={() => void cleanMissing()}><Eraser size={15} /> 清理缺失</button>
         </>} />
 
-      {items.length === 0 && (
-        <div className="panel mo-empty-block"><Film size={28} /><strong>番剧库还没有内容</strong><span>在检索页下载完成后，视频会自动出现在这里。</span></div>
+      <div className="mo-filter-row mo-library-tabs" role="group" aria-label="媒体类型">
+        {MEDIA_FILTERS.map(([value, label]) => (
+          <button key={value} type="button" className={cn('mo-filter-pill', mediaFilter === value && 'is-active')} onClick={() => setMediaFilter(value)}>
+            {label}<span className="mo-filter-count">{typeCounts[value] ?? 0}</span>
+          </button>
+        ))}
+      </div>
+
+      {allItems.length === 0 && (
+        <div className="panel mo-empty-block"><Film size={28} /><strong>媒体库还没有内容</strong><span>在检索页下载番剧，或把电影/电视剧放进对应目录后点「重新扫描」。</span></div>
+      )}
+      {allItems.length > 0 && items.length === 0 && (
+        <div className="panel mo-empty-block"><Film size={28} /><strong>「{MEDIA_FILTERS.find((f) => f[0] === mediaFilter)?.[1]}」分类还没有内容</strong><span>可以在「设置 → 媒体目录」中选择对应目录。</span></div>
       )}
 
       <div className="mo-library-list">
         {items.map((item) => {
-          const open = expanded.has(item.anime_name);
+          const open = expanded.has(libKey(item));
           const missing = item.episodes.filter((e) => e.exists === false).length;
           return (
-            <article key={item.anime_name} className="panel mo-lib-card">
+            <article key={libKey(item)} className="panel mo-lib-card">
               <div className="mo-lib-head">
-                <button type="button" className="mo-lib-toggle" onClick={() => toggleExpand(item.anime_name)} aria-expanded={open}>
+                <button type="button" className="mo-lib-toggle" onClick={() => toggleExpand(libKey(item))} aria-expanded={open}>
                   {open ? <ChevronDown size={18} /> : <ChevronRight size={18} />}
                   <span className="mo-lib-title">{item.anime_name}</span>
                 </button>
-                <span className="mo-lib-meta"><span className="badge badge-neutral">{item.episode_count} 集</span><span className="badge badge-outline">{sizeText(item.size)}</span>{item.source && <span className="badge badge-accent">{item.source}</span>}{missing > 0 && <span className="badge badge-danger">{missing} 集缺失</span>}</span>
+                <span className="mo-lib-meta"><span className="badge badge-info">{item.media_type_label || '番剧'}</span><span className="badge badge-neutral">{item.episode_count} 集</span><span className="badge badge-outline">{sizeText(item.size)}</span>{item.source && <span className="badge badge-accent">{item.source}</span>}{missing > 0 && <span className="badge badge-danger">{missing} 集缺失</span>}</span>
                 <span className="grow" />
                 <div className="mo-lib-ops">
                   <button type="button" className="btn btn-secondary btn-sm" disabled={busy === 'sub:' + item.anime_name} onClick={() => void subtitlesFor(item.anime_name, item.episodes.map((e) => e.episode_name))}><ListVideo size={14} /> {busy === 'sub:' + item.anime_name ? '匹配字幕中…' : '自动字幕'}</button>

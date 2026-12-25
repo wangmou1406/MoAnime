@@ -1,7 +1,7 @@
 ﻿# ============================================================
 #  动漫下载机 · Docker 一键部署（Windows / Docker Desktop）
 #  ------------------------------------------------------------
-#  默认拉发布镜像 ghcr.io/wangmou1406/moanime:3.4.0：
+#  默认拉发布镜像 ghcr.io/wangmou1406/moanime:3.4.1：
 #
 #     .\install.ps1
 #     .\install.ps1 -Port 18848 -Downloads D:\Anime -DataDir D:\moanime-data
@@ -17,7 +17,7 @@ param(
     [int]$Port = 8848,
     [string]$Downloads = "",
     [string]$DataDir = "",
-    [string]$Tag = "3.4.0",
+    [string]$Tag = "3.4.1",
     [string]$Name = "anime-downloader",
     [switch]$Build,
     [string]$Dir = ""

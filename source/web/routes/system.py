@@ -11,10 +11,11 @@ from core.config import ROOT_DIR, VERSION, config
 from core.download_engine import ffmpeg_available, find_ffmpeg
 from core.logging_setup import clear_logs, recent_logs
 from core.task_manager import download_manager
+from core import updater
 from sources.manager import source_manager
 
 # 跨模块引用
-from ._base import _START_TIME, api, arg_int, fail, logger, ok
+from ._base import _START_TIME, api, arg_int, body, fail, logger, ok
 from .meta import fs_open
 
 # ------------------------------------------------------------------ 日志与系统
@@ -255,3 +256,38 @@ def ffmpeg_install():
 
     threading.Thread(target=worker, name="ffmpeg-install", daemon=True).start()
     return ok({"message": "已开始下载 ffmpeg（约 100MB，取决于网络）"})
+
+
+
+# ------------------------------------------------------------------ 应用内更新
+@api.get("/system/update")
+def system_update_check():
+    """检查 GitHub Release 是否有比当前版本新的版本（force=1 跳过 10 分钟缓存）。"""
+    force = request.args.get("force") in ("1", "true", "yes")
+    try:
+        return ok(updater.check_update(force=force))
+    except updater.UpdateError as exc:
+        return fail(str(exc))
+
+
+@api.post("/system/update/download")
+def system_update_download():
+    """后台下载最新版本的 Windows 安装包（校验 sha256），轮询 status 看进度。"""
+    try:
+        return ok(updater.start_download())
+    except updater.UpdateError as exc:
+        return fail(str(exc))
+
+
+@api.get("/system/update/status")
+def system_update_status():
+    return ok({"download": updater.download_state(), "install": updater.install_state()})
+
+
+@api.post("/system/update/install")
+def system_update_install():
+    """Windows：启动下载好的 Setup.exe；Docker/Linux 返回手动更新指引。"""
+    try:
+        return ok(updater.install_update())
+    except updater.UpdateError as exc:
+        return fail(str(exc))

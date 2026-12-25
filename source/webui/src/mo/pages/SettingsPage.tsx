@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  AlertTriangle, Check, DownloadCloud, FolderOpen, Globe2, HardDrive, Palette, Play, RefreshCw, RotateCcw, Save,
-  SlidersHorizontal, Trash2, Wrench,
+  AlertTriangle, Check, DownloadCloud, FolderOpen, FolderPlus, FolderX, Globe2, HardDrive, Palette, Play, RefreshCw, RotateCcw, Save,
+  SlidersHorizontal, Trash2, Wrench, X,
 } from 'lucide-react';
 import { PageHeader } from '../../components/PageHeader';
 import { useMo } from '../store';
@@ -13,6 +13,8 @@ import {
   getThemeDefaults, sanitizePersonalization,
 } from '../../lib/personalization';
 import groups from '../settingGroups.json';
+import { PathPicker } from '../PathPicker';
+import { UpdatePanel } from '../UpdatePanel';
 import { cn } from '../../lib/format';
 
 interface FieldDef {
@@ -46,6 +48,7 @@ export function SettingsPage(props: SetProps) {
   const [resolver, setResolver] = useState<BrowserResolverStatus | null>(null);
   const [network, setNetwork] = useState<NetworkStatus | null>(null);
   const [busy, setBusy] = useState('');
+  const [picker, setPicker] = useState<{ key: string; title: string } | null>(null);
 
   useEffect(() => { void loadSettings(); }, [loadSettings]);
   useEffect(() => { setForm({ ...settings }); }, [settings]);
@@ -63,12 +66,17 @@ export function SettingsPage(props: SetProps) {
 
   const setField = (key: string, value: unknown) => setForm((prev) => ({ ...prev, [key]: value }));
   const get = (key: string) => form[key];
+  const excludeDirs: string[] = Array.isArray(form.exclude_dirs) ? form.exclude_dirs : [];
+  const addExcludeDir = (dir: string) => {
+    if (excludeDirs.some((x) => String(x).toLowerCase() === dir.toLowerCase())) { toast('这个文件夹已经在排除列表里了', undefined, 'info'); return; }
+    setField('exclude_dirs', [...excludeDirs, dir]);
+  };
 
   const save = async () => {
     if (!dirty) { toast('没有需要保存的修改', undefined, 'info'); return; }
     setSaving(true);
     const payload: Settings = { ...form };
-    for (const k of Object.keys(payload)) if (k.startsWith('_')) delete payload[k];
+    for (const k of Object.keys(payload)) if (k.startsWith('_') || k === 'disclaimer_accepted' || k === 'disclaimer_version') delete payload[k];
     const res = await api<{ settings: Settings }>('/api/settings', 'POST', payload);
     setSaving(false);
     if (!res.ok) { toast('保存设置失败', res.error, 'danger'); return; }
@@ -178,7 +186,14 @@ export function SettingsPage(props: SetProps) {
     } else if (field.type === 'background') {
       control = <input id={id} className="input" value={String(value ?? '')} placeholder="http(s) 图片地址，或已上传文件名" onChange={(e) => setField(field.key, e.target.value)} />;
     } else if (field.type === 'folder') {
-      control = <input id={id} className="input mono" value={String(value ?? '')} placeholder={field.placeholder || ''} onChange={(e) => setField(field.key, e.target.value)} />;
+      control = (
+        <div className="mo-folder-control">
+          <input id={id} className="input mono" value={String(value ?? '')} placeholder={field.placeholder || ''} onChange={(e) => setField(field.key, e.target.value)} />
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setPicker({ key: field.key, title: '选择路径 · ' + (field.label || field.key) })}>
+            <FolderOpen size={14} /> 选择
+          </button>
+        </div>
+      );
     } else {
       control = <input id={id} className="input" value={String(value ?? '')} placeholder={field.placeholder || ''} onChange={(e) => setField(field.key, e.target.value)} />;
     }
@@ -213,6 +228,27 @@ export function SettingsPage(props: SetProps) {
               <div className="mo-settings-grid">{group.fields.map(renderField)}</div>
             </section>
           ))}
+          <section className="panel mo-settings-group mo-exclude-card">
+            <div className="panel-head">
+              <div><div className="panel-title">排除文件夹</div><div className="panel-sub">这些目录不参与媒体库/音乐扫描、整理、去重，其中的文件受删除保护</div></div>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => setPicker({ key: '__exclude__', title: '选择要排除的文件夹' })}>
+                <FolderPlus size={14} /> 添加排除文件夹
+              </button>
+            </div>
+            {excludeDirs.length === 0 ? <div className="mo-empty-line">还没有排除文件夹。</div> : (
+              <div className="mo-exclude-list">
+                {excludeDirs.map((dirPath, index) => (
+                  <div key={dirPath + index} className="mo-exclude-row">
+                    <FolderX size={15} />
+                    <code>{dirPath}</code>
+                    <button type="button" className="icon-btn is-danger" aria-label={'移除排除 ' + dirPath}
+                            onClick={() => setField('exclude_dirs', excludeDirs.filter((_, i) => i !== index))}><X size={15} /></button>
+                  </div>
+                ))}
+              </div>
+            )}
+            <p className="mo-field-hint">添加后记得点右上角「保存设置」。</p>
+          </section>
         </div>
       )}
 
@@ -309,6 +345,7 @@ export function SettingsPage(props: SetProps) {
 
       {tab === 'system' && (
         <div className="mo-settings-groups">
+          <UpdatePanel />
           <section className="panel mo-settings-group">
             <div className="panel-head"><div><div className="panel-title">运行状态</div><div className="panel-sub">本机 v{meta?.version || ''} · Python {meta?.python || ''} · {meta?.platform || ''}</div></div></div>
             <div className="mo-sys-grid">
@@ -368,6 +405,24 @@ export function SettingsPage(props: SetProps) {
             <p className="text-dim">恢复出厂会清空所有配置、源和任务记录，请谨慎操作。</p>
           </section>
         </div>
+      )}
+
+      {picker && (
+        <PathPicker
+          title={picker.title}
+          initialPath={picker.key === '__exclude__' ? '' : String(form[picker.key] || '')}
+          shortcuts={[
+            { label: '下载目录', path: String(form.download_dir || '') },
+            { label: '数据目录', path: String(meta?.data_dir || '') },
+            { label: '程序目录', path: String(meta?.root_dir || '') },
+          ].filter((x) => x.path)}
+          onClose={() => setPicker(null)}
+          onConfirm={(path) => {
+            if (picker.key === '__exclude__') addExcludeDir(path);
+            else setField(picker.key, path);
+            setPicker(null);
+          }}
+        />
       )}
     </>
   );

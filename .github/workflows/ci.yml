@@ -78,6 +78,9 @@ jobs:
       - name: 播放器媒体处理单测（字幕转 VTT / 弹幕解析 / 路径安全）
         run: python source/tools/test_media.py
 
+      - name: 3.4.1 新功能单测（路径包含 / 版本比较 / 更新下载校验）
+        run: python source/tools/test_updater_paths.py
+
       - name: 端到端自检（会起临时服务）
         run: python source/tools/selftest.py
 

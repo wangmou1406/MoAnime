@@ -4,10 +4,24 @@
     "fields": [
       {
         "key": "download_dir",
-        "label": "下载目录",
+        "label": "番剧目录（下载 + 媒体库）",
         "type": "folder",
         "span": 12,
-        "hint": "最终视频保存的位置，支持绝对路径"
+        "hint": "番剧下载与番剧媒体库的根目录。留空使用默认下载目录。"
+      },
+      {
+        "key": "movie_dir",
+        "label": "电影目录",
+        "type": "folder",
+        "span": 12,
+        "hint": "留空则使用「番剧目录/电影」。这里面的电影会出现在媒体库的「电影」分类里。"
+      },
+      {
+        "key": "tv_dir",
+        "label": "电视剧目录",
+        "type": "folder",
+        "span": 12,
+        "hint": "留空则使用「番剧目录/电视剧」。这里面的剧集会出现在媒体库的「电视剧」分类里。"
       },
       {
         "key": "music_dir",

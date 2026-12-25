@@ -1,6 +1,6 @@
 # MoAnime WebUI
 
-3.4.0 起的 MoAnime 前端：**React 19 + TypeScript + Vite 8 + lucide-react**，
+3.4.1 起的 MoAnime 前端：**React 19 + TypeScript + Vite 8 + lucide-react**，
 基于 **清岚 II v1.3.1** 模板的壳层、主题与设计 tokens 重做。
 
 ## 开发

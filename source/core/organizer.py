@@ -18,7 +18,7 @@ import os
 import re
 import shutil
 
-from .config import config
+from .config import config, path_is_inside
 from .database import db
 from .naming import build_episode_filename, build_relative_path, normalize_scheme
 from .utils import clean_text, episode_number, sanitize_filename
@@ -202,8 +202,14 @@ def collect_videos(download_dir: str) -> list:
     items = []
     if not os.path.isdir(download_dir):
         return items
+    ignored = config.ignored_scan_dirs()
     for root, dirs, files in os.walk(download_dir):
-        dirs[:] = sorted(d for d in dirs if not _is_skipped_dir(d))
+        dirs[:] = sorted(
+            d for d in dirs
+            if not _is_skipped_dir(d)
+            and not config.is_excluded(os.path.join(root, d))
+            and not any(path_is_inside(os.path.join(root, d), g) for g in ignored)
+        )
         rel = os.path.relpath(root, download_dir)
         parts = [] if rel == "." else rel.split(os.sep)
         for name in sorted(files):
@@ -211,6 +217,8 @@ def collect_videos(download_dir: str) -> list:
             if ext not in VIDEO_EXTS or _is_skipped_file(name):
                 continue
             full = os.path.join(root, name)
+            if config.is_excluded(full):
+                continue
             try:
                 size = os.path.getsize(full)
             except OSError:
@@ -714,6 +722,10 @@ def _prune_empty_dirs(base: str) -> int:
         if os.path.abspath(root) == os.path.abspath(base):
             continue
         if files:
+            continue
+        if config.is_excluded(root):
+            continue
+        if any(path_is_inside(root, g) for g in config.ignored_scan_dirs()):
             continue
         try:
             if not os.listdir(root):

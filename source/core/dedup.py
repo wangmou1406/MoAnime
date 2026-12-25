@@ -20,7 +20,7 @@
 import os
 import shutil
 
-from .config import config
+from .config import config, path_is_inside
 from .utils import episode_number
 
 DUPLICATE_DIR = "_重复"
@@ -36,8 +36,14 @@ def _is_skipped(name: str) -> bool:
 def _collect(base: str) -> list:
     """遍历下载目录，收集 (番名, 集号, 路径, 大小, 相对路径)。"""
     items = []
+    ignored = config.ignored_scan_dirs()
     for root, dirs, files in os.walk(base):
-        dirs[:] = sorted(d for d in dirs if not _is_skipped(d))
+        dirs[:] = sorted(
+            d for d in dirs
+            if not _is_skipped(d)
+            and not config.is_excluded(os.path.join(root, d))
+            and not any(path_is_inside(os.path.join(root, d), g) for g in ignored)
+        )
         rel = os.path.relpath(root, base)
         parts = [] if rel == "." else rel.split(os.sep)
         for name in sorted(files):
@@ -51,6 +57,8 @@ def _collect(base: str) -> list:
             if number <= 0:
                 continue
             full = os.path.join(root, name)
+            if config.is_excluded(full):
+                continue
             try:
                 size = os.path.getsize(full)
             except OSError:
@@ -192,6 +200,8 @@ def _prune_empty(base: str) -> int:
         if os.path.abspath(root) == os.path.abspath(base):
             continue
         if os.path.basename(root) == DUPLICATE_DIR:
+            continue
+        if config.is_excluded(root) or any(path_is_inside(root, g) for g in config.ignored_scan_dirs()):
             continue
         try:
             if not os.listdir(root):

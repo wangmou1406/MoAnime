@@ -4,6 +4,41 @@
 版本号在 `source/core/config.py` 的 `VERSION` 里，改版本时记得同步
 `desktop/installer.nsi`、`desktop/version_info.txt` 与 `desktop/webview2-host/*.csproj`。
 
+## [3.4.1] - 2026-12-25
+
+### 新增
+
+* **每类媒体独立目录**：设置 → 下载位置 现在有 番剧目录（沿用 download_dir，下载 + 媒体库根）、
+  电影目录（`movie_dir`，留空 = `<番剧目录>/电影`）、电视剧目录（`tv_dir`，留空 = `<番剧目录>/电视剧`）、
+  音乐目录（`music_dir`）。每个目录字段都有「选择」按钮：弹窗含快捷位置（下载目录 / 数据目录 / 程序目录 /
+  我的电脑）、当前路径、可用空间、文件夹列表、上一级、新建文件夹与「选择此路径」。
+  新建文件夹调用新增的 `POST /api/fs/mkdir`。
+* **媒体库按类型展示**：`GET /api/library` 扫描 番剧 / 电影 / 电视剧 三个根目录，条目带 `media_type` /
+  `media_type_label`；页面有 全部 / 番剧 / 电影 / 电视剧 筛选与类型徽标；根目录下的散装视频也能识别成条目。
+  默认的 电影 / 电视剧 / 音乐 子目录不会被当成番剧。
+* **排除文件夹**：设置 → 常规设置 → 排除文件夹（用同一个路径选择弹窗添加/移除）。排除的目录及其子目录
+  不参与番剧库 / 音乐库扫描、整理、去重，并受删除保护：`/api/library/delete`、`/api/library/delete-anime`
+  拒绝删除排除目录内的文件/包含排除目录的文件夹。取消排除后恢复显示。
+* **应用内更新**：设置 → 系统与维护 → 软件更新。检查 GitHub Releases 最新版本（10 分钟缓存），
+  展示当前版本 / 最新版本 / 更新日志 / Release 链接。Windows 可「下载并安装更新」：
+  后台下载 `Setup.exe`、校验 GitHub 提供的 SHA-256，完成后「运行安装程序」以静默方式启动安装包；
+  Docker / Linux 环境给出 `docker compose pull && docker compose up -d` 等手动更新指引。
+  新增接口：`GET /api/system/update`、`POST /api/system/update/download`、`GET /api/system/update/status`、
+  `POST /api/system/update/install`。
+* **间距优化**：统一设置面板、表单网格、标签页、按钮行、媒体库工具栏的间距。
+
+### 修复
+
+* 设置页保存时会把加载时的旧 `disclaimer_accepted` / `disclaimer_version` 一并 POST 回去，
+  导致已同意的免责声明被冲成未同意、再次弹窗。现在保存设置不再写这两个内部字段。
+
+### 工程
+
+* 新增 `source/tools/test_updater_paths.py`（22 项：路径包含/前缀安全、版本比较、更新资源挑选、
+  SHA-256 校验成功与失败分支）并加入 CI。
+* 扫描时一次性计算 ignored roots / 媒体根，避免逐目录重复走 `_usable_dir` 写探测。
+* 版本同步 3.4.1：config.py / installer.nsi / version_info / csproj / README / docker 标签 / 前端 package。
+
 ## [3.4.0] - 2026-12-18
 
 整个 WebUI 用清岚 II v1.3.1 模板重做为 React 19 + TypeScript + Vite 8 单页应用。
