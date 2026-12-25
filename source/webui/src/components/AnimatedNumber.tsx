@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
+import { getServerState } from '../mo/serverState';
 
 function reducedMotionActive(): boolean {
   if (typeof document === 'undefined') return false;
   if (document.documentElement.dataset.motion === 'reduced') return true;
   if (typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return true;
   try {
-    const stored = JSON.parse(window.localStorage.getItem('ql.v1.personalization') || '{}') as { reduceMotion?: boolean };
-    return stored.reduceMotion === true;
+    const stored = getServerState()['ui.personalization'] as { reduceMotion?: boolean } | undefined;
+    return stored?.reduceMotion === true;
   } catch {
     return false;
   }

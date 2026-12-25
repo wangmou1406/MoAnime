@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useMediaQuery, usePersistentState } from '../lib/hooks';
+import { useMediaQuery } from '../lib/hooks';
+import { useServerStateValue } from './serverState';
 import type { ColorMode, Density, Personalization, ThemeId } from '../types';
 import { DEFAULT_PERSONALIZATION, PERSONALIZATION_CSS_VARS, getPersonalizationVars } from '../lib/personalization';
 import { cn } from '../lib/format';
@@ -18,6 +19,8 @@ import { SettingsPage } from './pages/SettingsPage';
 import { LogsPage } from './pages/LogsPage';
 
 const KNOWN = new Set<string>(PAGE_ORDER);
+const EMPTY_PERSONALIZATION: Partial<Personalization> = {};
+const DEFAULT_TABS: MoPage[] = ['overview'];
 
 function parsePageFromHash(): MoPage {
   const raw = window.location.hash.replace(/^#\/?/, '').split(/[/?]/)[0] || '';
@@ -26,13 +29,14 @@ function parsePageFromHash(): MoPage {
 }
 
 export default function MoApp() {
-  const [theme, setTheme] = usePersistentState<ThemeId>('ql.theme', 'glass');
-  const [mode, setMode] = usePersistentState<ColorMode>('ql.mode', 'light');
-  const [density, setDensity] = usePersistentState<Density>('ql.density', 'comfortable');
-  const [storedPersonalization, setStoredPersonalization] = usePersistentState<Partial<Personalization>>('ql.v1.personalization', {});
+  // 主题 / 个性化 / 工作页签全部来自服务端状态（多端共享、实时同步）；localStorage 只做首屏缓存与旧数据迁移
+  const [theme, setTheme] = useServerStateValue<ThemeId>('ui.theme', 'glass');
+  const [mode, setMode] = useServerStateValue<ColorMode>('ui.mode', 'light');
+  const [density, setDensity] = useServerStateValue<Density>('ui.density', 'comfortable');
+  const [storedPersonalization, setStoredPersonalization] = useServerStateValue<Partial<Personalization>>('ui.personalization', EMPTY_PERSONALIZATION);
   const personalization = useMemo<Personalization>(() => ({ ...DEFAULT_PERSONALIZATION, ...storedPersonalization }), [storedPersonalization]);
   const [page, setPage] = useState<MoPage>(() => parsePageFromHash());
-  const [storedTabs, setStoredTabs] = usePersistentState<MoPage[]>('mo.v1.tabs', ['overview']);
+  const [storedTabs, setStoredTabs] = useServerStateValue<MoPage[]>('ui.tabs', DEFAULT_TABS);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
   const systemDark = useMediaQuery('(prefers-color-scheme: dark)');

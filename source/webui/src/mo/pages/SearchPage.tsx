@@ -6,6 +6,7 @@ import { useMo } from '../store';
 import { api, coverSrc } from '../api';
 import type { Episode, SearchPayload, SearchResult } from '../types';
 import { cn } from '../../lib/format';
+import { setServerState, useServerStateValue } from '../serverState';
 
 interface Bucket { key: string; name: string; entries: SearchResult[] }
 interface Progress { done: number; total: number; lines: Array<{ source: string; ok: boolean; text: string }> }
@@ -21,20 +22,20 @@ export function SearchPage() {
   const [errorMsg, setErrorMsg] = useState('');
   const [pickedIds, setPickedIds] = useState<number[] | null>(null);
   const [session, setSession] = useState<EpisodeSession | null>(null);
+  const [pendingKeyword, setPendingKeyword] = useServerStateValue<string>('search.pending', '');
   const didInit = useRef(false);
 
   useEffect(() => { void loadHistory(); }, [loadHistory]);
 
+  // 搜索待处理关键词存在服务端（search.pending）：从概览跳转、其它设备触发都能被这里消费
   useEffect(() => {
-    if (didInit.current) return;
-    didInit.current = true;
-    const pending = sessionStorage.getItem('mo.search.pending');
-    if (pending) {
-      sessionStorage.removeItem('mo.search.pending');
-      setKeyword(pending);
-      window.setTimeout(() => void search(pending), 60);
-    }
-  }, []);
+    const pending = String(pendingKeyword || '').trim();
+    if (!pending) return;
+    setKeyword(pending);
+    setPendingKeyword('');
+    window.setTimeout(() => void search(pending), 60);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingKeyword]);
 
   const enabledSources = useMemo(() => sources.filter((s) => s.enabled), [sources]);
   const activeSources = useMemo(() => {

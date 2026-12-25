@@ -2,6 +2,7 @@ import {
   createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode,
 } from 'react';
 import { api } from './api';
+import { ensureServerState, refreshServerState, registerServerStateSocket, setServerStateErrorHandler } from './serverState';
 import type {
   BrowserResolverStatus, FfmpegStatus, HistoryItem, LibraryData, LogEntry, Meta, MusicLibraryData,
   MusicTask, NetworkStatus, Settings, Source, SourceType, Stats, Task, TaskStats,
@@ -210,6 +211,11 @@ export function MoProvider({ children }: { children: ReactNode }) {
   const closeVideo = useCallback(() => setVideo(null), []);
 
   /* ---------- initial load + disclaimer ---------- */
+  useEffect(() => { void ensureServerState(); }, []);
+  useEffect(() => {
+    setServerStateErrorHandler((message) => toast('状态同步失败', message, 'warning'));
+    return () => setServerStateErrorHandler(null);
+  }, [toast]);
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -228,7 +234,8 @@ export function MoProvider({ children }: { children: ReactNode }) {
     if (typeof factory !== 'function') return undefined;
     const socket = factory({ transports: ['websocket', 'polling'] });
     socketRef.current = socket;
-    socket.on('connect', () => setConnected(true));
+    const unregisterState = registerServerStateSocket(socket);
+    socket.on('connect', () => { setConnected(true); void refreshServerState(); });
     socket.on('disconnect', () => setConnected(false));
     socket.on('log', (entry: LogEntry) => {
       setLogs((previous) => [...previous.slice(-499), entry]);
@@ -263,7 +270,7 @@ export function MoProvider({ children }: { children: ReactNode }) {
       });
     });
     socket.on('ffmpeg_status', () => setFfmpegTick((n) => n + 1));
-    return () => { socket.disconnect(); socketRef.current = null; };
+    return () => { unregisterState(); socket.disconnect(); socketRef.current = null; };
   }, [toast]);
 
   /* ---------- polling ---------- */

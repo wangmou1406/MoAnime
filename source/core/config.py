@@ -60,7 +60,7 @@ _migrate_database_name()
 
 # 这个版本号同时用作静态资源的缓存清除参数（templates/index.html 里的 ?v=），
 # 前端有重要改动时顺手加一，确保用户一定拿到新文件而不是缓存的旧版。
-VERSION = "3.4.1"
+VERSION = "3.4.2"
 APP_NAME = "动漫下载机"                 # 界面显示用中文名
 APP_NAME_EN = "Anime Downloader"        # 对应英文名
 MUSIC_DIR_HINT = "音乐"                 # 音乐目录默认子目录名
@@ -95,8 +95,10 @@ DEFAULT_SETTINGS = {
     # 并发与网络
     "concurrent_tasks": 3,              # 同时下载的任务(剧集)数
     "segment_threads": 8,               # 单个任务的分片并发数
-    "downloader": "pySmartDL",          # 传输层内核：pySmartDL（多线程分块）/ http（单连接 Range）
+    # 传输层内核：resume（HTTP Range 单连接，支持跨进程断点续传，默认）/ http（同 resume）/ pySmartDL（多线程分块，不续传）
+    "downloader": "resume",
     "downloader_threads": 5,            # pySmartDL 的分块线程数
+    "resume_downloader_v342": True,     # 3.4.2 迁移标记：旧默认 pySmartDL 首次升级为 resume
     "max_retries": 3,                   # 单次下载内部的重试次数（分片/连接级）
     "auto_retry": True,                 # 任务整体失败后是否自动重新排队
     "auto_retry_limit": 2,              # 自动重新排队的次数（0 = 只重试一次也不排）
@@ -256,6 +258,12 @@ class Config:
                     if isinstance(saved, dict):
                         for key, value in saved.items():
                             self._data[key] = value
+                        # 3.4.2：把旧版本默认的 pySmartDL 一次性升级为支持跨进程断点续传的 resume；
+                        # 之后用户若手动改回 pySmartDL，因为有 marker 不会再次覆盖。
+                        if "resume_downloader_v342" not in saved:
+                            if self._data.get("downloader") in (None, "", "pySmartDL"):
+                                self._data["downloader"] = "resume"
+                            self._data["resume_downloader_v342"] = True
                 except Exception:
                     pass
             elif os.path.exists(os.path.join(ROOT_DIR, "settings.json")):

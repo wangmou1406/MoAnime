@@ -255,7 +255,7 @@ export function SettingsPage(props: SetProps) {
       {tab === 'appearance' && (
         <>
           <section className="panel mo-personalization">
-            <div className="panel-head"><div><div className="panel-title">清岚界面 · 主题与个性化</div><div className="panel-sub">这些外观设置保存在浏览器（localStorage），与设备绑定</div></div>
+            <div className="panel-head"><div><div className="panel-title">清岚界面 · 主题与个性化</div><div className="panel-sub">这些外观设置保存在服务端，多设备共享并实时同步</div></div>
               <button type="button" className="btn btn-secondary btn-sm" onClick={() => props.resetAppearance()}>恢复默认外观</button></div>
 
             <div className="mo-pers-section">

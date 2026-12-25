@@ -4,6 +4,7 @@ import { PageHeader } from '../../components/PageHeader';
 import { AnimatedNumber } from '../../components/AnimatedNumber';
 import { useMo } from '../store';
 import { PAGE_META } from '../navigation';
+import { setServerState } from '../serverState';
 
 function gb(bytes?: number) {
   const n = Number(bytes || 0);
@@ -30,7 +31,7 @@ export function OverviewPage() {
 
   const goSearch = (event: React.FormEvent) => {
     event.preventDefault();
-    if (keyword.trim()) sessionStorage.setItem('mo.search.pending', keyword.trim());
+    if (keyword.trim()) setServerState('search.pending', keyword.trim());
     window.location.hash = '#/search';
   };
 
@@ -54,7 +55,7 @@ export function OverviewPage() {
           <div className="mo-quick-history">
             <span>最近搜索</span>
             {history.slice(0, 6).map((h) => (
-              <button key={h.id ?? h.keyword} type="button" className="chip" onClick={() => { sessionStorage.setItem('mo.search.pending', h.keyword); window.location.hash = '#/search'; }}>{h.keyword}</button>
+              <button key={h.id ?? h.keyword} type="button" className="chip" onClick={() => { setServerState('search.pending', h.keyword); window.location.hash = '#/search'; }}>{h.keyword}</button>
             ))}
           </div>
         )}

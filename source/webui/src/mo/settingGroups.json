@@ -120,15 +120,19 @@
         "span": 3,
         "options": [
           [
+            "resume",
+            "断点续传（推荐，HTTP Range 单连接）"
+          ],
+          [
             "pySmartDL",
-            "pySmartDL（多线程分块）"
+            "pySmartDL（多线程分块，不跨进程续传）"
           ],
           [
             "http",
-            "HTTP 分段（单连接 Range）"
+            "HTTP（同断点续传内核）"
           ]
         ],
-        "hint": "anime-downloader 自带的两套传输层；pySmartDL 多线程更快，出错时切 HTTP 分段更稳"
+        "hint": "默认 resume：支持服务重启/网络中断后从断点续传；pySmartDL 多线程更快但不能跨进程续传"
       },
       {
         "key": "downloader_threads",
@@ -137,7 +141,7 @@
         "span": 3,
         "min": 1,
         "max": 16,
-        "hint": "pySmartDL 内核的分块线程数，源站限速时调到 8 更快"
+        "hint": "pySmartDL 内核的分块线程数（resume 内核为单连接，不使用此项）"
       },
       {
         "key": "search_concurrency",

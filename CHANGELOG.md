@@ -4,6 +4,47 @@
 版本号在 `source/core/config.py` 的 `VERSION` 里，改版本时记得同步
 `desktop/installer.nsi`、`desktop/version_info.txt` 与 `desktop/webview2-host/*.csproj`。
 
+## [3.4.2] - 2026-12-25
+
+### 新增
+
+* **客户端状态服务端化**：SQLite 新增 `client_state` 表；`GET/POST /api/client-state`（命名空间白名单、单值序列化
+  上限 1MB、`only_missing` 迁移语义）+ socket.io `client_state` 实时广播。
+  - 主题家族 / 明暗 / 密度 / 全部界面个性化 / 工作页签 → `ui.*`
+  - 视频播放偏好（音量/静音/倍速/字幕/弹幕及样式）→ `video.prefs`；续播位置 → `video.resume`
+  - 音乐队列 / 当前曲目 / 播放进度 → `audio.state`；音量 / 静音 / 循环模式 → `audio.prefs`
+  - 搜索待处理关键词 → `search.pending`（概览快速检索跳转检索页）
+  - 以上全部由服务端唯一数据源驱动：多浏览器/设备共享，任何一端修改实时广播给其它打开的页面。
+  - `localStorage` 仅作为首屏缓存与旧版本数据的一次性迁移来源，不再驱动界面（删除旧的 usePersistentState）。
+* **旧 localStorage 自动迁移**：首次加载时若本浏览器尚未迁移，把旧键
+  `ql.theme` / `ql.mode` / `ql.density` / `ql.v1.personalization` / `mo.v1.tabs` /
+  `moanime.player.prefs` / `moanime.audio.prefs` / `moanime.audio.state` / `moanime.progress.*` /
+  `sessionStorage['mo.search.pending']` 补齐到服务端缺失键（`only_missing`）；服务端已有值优先不覆盖；
+  迁移后写本地迁移标记，之后不再重复迁移。
+* **下载断点续传**：新增 `_ResumeHTTPDownloader`（`<target>.part` + `<target>.resume.json`）：
+  - 续传请求带 `Range: bytes=N-` 与 `If-Range`（ETag / Last-Modified）；
+  - 206 且 `Content-Range` 起点/总长一致 → 追加写；200（服务器不支持 Range 或资源变化）→ 丢弃旧断点从头写；
+    416 → 清除无效断点；暂停/连接中断保留断点；完成后校验总长并 `os.replace` 原子落盘，清理断点文件。
+  - `_probe` 增加 ETag / Last-Modified / Accept-Ranges；默认下载内核改为 `resume`（单连接 Range，可续传）；
+    旧版本默认 `pySmartDL` 一次性自动升级为 `resume`；仍可在设置里选择 pySmartDL（多线程更快，但**不跨进程续传**）。
+  - m3u8（ffmpeg）与磁力任务不支持跨进程续传（ffmpeg 无法从中间续拉）。
+* **下载进度持久化与恢复**：`tasks` 表新增 `resume_bytes` 列；进度事件 socket 广播保持每次实时，SQLite 写入节流
+  （0.5 秒或状态/消息/错误/save_path 等变化时立即写）；重启后 `resume_pending` 恢复 control 的
+  progress/total/done/resume_bytes/save_path；`start()` 把 running 改为 queued 并提示「将从断点续传」；
+  `clean_orphan_files` 保留有有效 `.resume.json` 的 `*.part`（超过 `temp_keep_days` 才清理）。
+
+### 测试与实测
+
+* 新增 `source/tools/test_resume.py`（21 项：断连保留断点、Range 续传、忽略 Range 回退、ETag 变化重启、完整 .part 收尾）；
+  `test_server_state.py`（18 项：GET/POST/only_missing/非法 key/超限/落盘）；
+  `test_download_resume.py`（16 项：DownloadManager + SQLite 重启续传集成、节流字段落库）；全部加入 CI。
+* 浏览器实测：旧 localStorage 迁移且服务端已有 `ui.theme` 不被覆盖；主页面切换主题后 iframe 客户端 `data-theme` 实时跟随、
+  服务端一致；POST `audio.state`/`audio.prefs` 后两端音频坞显示远端歌曲/时间与音量；刷新后服务端值优先于旧 localStorage；
+  迁移来的 `search.pending` 被检索页消费并在输入框填入关键词。
+* 真实 Flask 进程 E2E：限速 2MB Range 源下载到 25%（done 524288）直接杀进程；重启后 `/api/tasks` 先显示
+  `running 25% done=524288 resume_bytes=524288` 与「从断点继续下载（已下 512.0 KB）」；源收到 `Range: bytes=524288-`；
+  最终 completed 100%、2,097,152 字节、SHA-256 与源 payload 完全一致，`.part/.resume.json` 已清理。
+
 ## [3.4.1] - 2026-12-25
 
 ### 新增

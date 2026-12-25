@@ -6,14 +6,37 @@ import {
 } from 'lucide-react';
 import { api } from './api';
 import { useMo, type VideoItem, type VideoRequest } from './store';
+import { getServerState, setServerState, useServerStateKey } from './serverState';
 
-const PREF_KEY = 'moanime.player.prefs';
-const POS_PREFIX = 'moanime.progress.';
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
 
 interface Prefs { volume?: number; muted?: boolean; rate?: number; subtitle?: boolean; danmaku?: boolean; danmakuOpacity?: number; danmakuScale?: number }
-function readPrefs(): Prefs { try { return JSON.parse(localStorage.getItem(PREF_KEY) || '{}') || {}; } catch { return {}; } }
-function patchPrefs(patch: Partial<Prefs>) { try { localStorage.setItem(PREF_KEY, JSON.stringify({ ...readPrefs(), ...patch })); } catch { /* ignore */ } }
+interface ResumeEntry { t: number; d?: number }
+const EMPTY_PREFS: Prefs = {};
+/* 视频偏好/续播位置都存在服务端（video.prefs / video.resume），多端共享并实时同步 */
+function readPrefs(): Prefs {
+  const v = getServerState()['video.prefs'];
+  return v && typeof v === 'object' ? v as Prefs : {};
+}
+function patchPrefs(patch: Partial<Prefs>) {
+  if (typeof window === 'undefined') return;
+  setServerState('video.prefs', { ...readPrefs(), ...patch });
+}
+function resumeMap(): Record<string, ResumeEntry> {
+  const v = getServerState()['video.resume'];
+  return v && typeof v === 'object' ? v as Record<string, ResumeEntry> : {};
+}
+function readResumeEntry(key?: string): ResumeEntry | null {
+  if (!key) return null;
+  const entry = resumeMap()[key];
+  return entry && typeof entry === 'object' && typeof entry.t === 'number' ? entry : null;
+}
+function writeResumeEntry(key: string | undefined, entry: ResumeEntry | null) {
+  if (!key) return;
+  const map = { ...resumeMap() };
+  if (entry) map[key] = entry; else delete map[key];
+  setServerState('video.resume', map);
+}
 function fmt(t: number): string {
   if (!isFinite(t) || t < 0) return '0:00';
   const total = Math.floor(t); const h = Math.floor(total / 3600); const m = Math.floor((total % 3600) / 60); const s = total % 60;
@@ -127,6 +150,34 @@ export function VideoPlayer({ request, onClose }: Props) {
   const [fullscreen, setFullscreen] = useState(false);
   const idleTimer = useRef(0);
   const flashTimer = useRef(0);
+
+  /* 服务端视频偏好：远端修改（或首次从服务端拉取）时同步到当前播放器 */
+  const serverPrefs = useServerStateKey<Prefs | undefined>('video.prefs', undefined) || EMPTY_PREFS;
+  useEffect(() => {
+    if (!serverPrefs || typeof serverPrefs !== 'object') return;
+    if (typeof serverPrefs.volume === 'number') setVolume(clamp(serverPrefs.volume, 0, 1));
+    if (typeof serverPrefs.muted === 'boolean') setMuted(serverPrefs.muted);
+    if (typeof serverPrefs.rate === 'number') setRate(serverPrefs.rate);
+    if (typeof serverPrefs.danmaku === 'boolean') setDmOn(serverPrefs.danmaku);
+    if (typeof serverPrefs.danmakuOpacity === 'number') setDmOpacityState(serverPrefs.danmakuOpacity);
+    if (typeof serverPrefs.danmakuScale === 'number') setDmScaleState(serverPrefs.danmakuScale);
+  }, [serverPrefs]);
+  useEffect(() => {
+    const video = videoRef.current; if (!video) return;
+    video.volume = clamp(volume, 0, 1); video.muted = muted;
+  }, [volume, muted, index]);
+  useEffect(() => {
+    const video = videoRef.current; if (!video) return;
+    video.playbackRate = rate;
+  }, [rate, index]);
+  useEffect(() => {
+    if (!tracks.length) return;
+    setTrackIndex((prev) => {
+      if (serverPrefs.subtitle === true && prev < 0) return 0;
+      if (serverPrefs.subtitle === false && prev >= 0) return -1;
+      return prev;
+    });
+  }, [serverPrefs.subtitle, tracks]);
 
   const stateRef = useRef({ index, duration, playlist, video: videoRef });
   stateRef.current = { index, duration, playlist, video: videoRef };
@@ -249,22 +300,19 @@ export function VideoPlayer({ request, onClose }: Props) {
     const v = videoRef.current; if (!v || !item) return;
     const d = v.duration; const t = v.currentTime;
     if (!isFinite(d) || d <= 0 || t < 5 || t > d - 5) return;
-    try { localStorage.setItem(POS_PREFIX + item.key, JSON.stringify({ t: Math.round(t), d: Math.round(d) })); } catch { /* */ }
+    writeResumeEntry(item.key, { t: Math.round(t), d: Math.round(d) });
   };
   const onLoadedMetadata = () => {
     const v = videoRef.current; if (!v) return;
     setDuration(isFinite(v.duration) ? v.duration : 0);
     setMask(null);
-    try {
-      const raw = localStorage.getItem(POS_PREFIX + item?.key);
-      if (raw) {
-        const saved = JSON.parse(raw) as { t: number; d?: number };
-        const d = v.duration;
-        if (isFinite(d) && saved.t > Math.min(20, d * 0.1) && saved.t < d - 5) {
-          setResumeAt(saved.t); v.pause(); return;
-        }
+    const saved = readResumeEntry(item?.key);
+    if (saved) {
+      const d = v.duration;
+      if (isFinite(d) && saved.t > Math.min(20, d * 0.1) && saved.t < d - 5) {
+        setResumeAt(saved.t); v.pause(); return;
       }
-    } catch { /* */ }
+    }
     void tryPlay();
   };
   const tryPlay = () => {
@@ -344,7 +392,7 @@ export function VideoPlayer({ request, onClose }: Props) {
   const advance = () => { setCountdown(null); savePos(); if (index + 1 < playlist.length) setIndex(index + 1); };
   const onEnded = () => {
     setCountdown(null);
-    try { localStorage.removeItem(POS_PREFIX + item?.key); } catch { /* */ }
+    writeResumeEntry(item?.key, null);
     if (index + 1 < playlist.length) setCountdown(5);
   };
 
@@ -393,8 +441,8 @@ export function VideoPlayer({ request, onClose }: Props) {
           onPlay={() => { setPlaying(true); wake(); }}
           onPause={() => { setPlaying(false); savePos(); }}
           onEnded={onEnded}
-          onVolumeChange={() => { const v = videoRef.current; if (v) { setVolume(v.volume); setMuted(v.muted); } }}
-          onRateChange={() => { const v = videoRef.current; if (v) setRate(v.playbackRate); }}
+          onVolumeChange={() => { const v = videoRef.current; if (v) { setVolume(v.volume); setMuted(v.muted); patchPrefs({ volume: v.volume, muted: v.muted }); } }}
+          onRateChange={() => { const v = videoRef.current; if (v) { setRate(v.playbackRate); patchPrefs({ rate: v.playbackRate }); } }}
           onError={() => { const e = videoRef.current?.error; setMask(e ? '播放出错（错误码 ' + e.code + '）' : '播放出错'); }}
         />
         <canvas ref={canvasRef} className="mo-vp-danmaku" aria-hidden="true" />
@@ -408,7 +456,7 @@ export function VideoPlayer({ request, onClose }: Props) {
           <div className="mo-vp-resume">
             <span>上次看到 {fmt(resumeAt)}</span>
             <button type="button" className="mo-vp-chip" onClick={() => { const v = videoRef.current; if (v) v.currentTime = resumeAt; setResumeAt(null); tryPlay(); }}>继续播放</button>
-            <button type="button" className="mo-vp-chip ghost" onClick={() => { try { localStorage.removeItem(POS_PREFIX + item.key); } catch { /* */ } setResumeAt(null); tryPlay(); }}>从头开始</button>
+            <button type="button" className="mo-vp-chip ghost" onClick={() => { writeResumeEntry(item.key, null); setResumeAt(null); tryPlay(); }}>从头开始</button>
           </div>
         )}
 

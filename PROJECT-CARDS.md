@@ -1,4 +1,4 @@
-<!-- deep-ptc:project-cards v1 next=R5,F153,Q1,T6 -->
+<!-- deep-ptc:project-cards v1 next=R5,F153,Q1,T7 -->
 # Project cards
 
 > Maintained by Deep PTC in DeepSeek Harness: edit in a Deep PTC conversation, view 特点卡片 / Project cards.
@@ -91,10 +91,11 @@
 
 
 ## Completed tasks / 已完成任务
-<!-- card id=tasks kind=tasks rev=5 updated=2026-12-18T15:01:25.740Z -->
+<!-- card id=tasks kind=tasks rev=6 updated=2026-12-25T14:33:36.310Z -->
 
 - **T1** [done] 视频播放器做到完整版：自绘控制条、快捷键、倍速、音量与播放进度记忆、断点续播、自动连播下一集、弹幕画面渲染、字幕（.sr — 完整视频/音频播放器、3.3.0 发布与 Docker 安装脚本已交付；CI 双平台通过，tag v3.3.0 已推送。 (12/13)
 - **T2** [done] 构建 3.3.0 的 Docker 镜像并推送到 ghcr.io/wangmou1406/moanime:3.3.0。 — 3.3.0 镜像已推送 ghcr 并通过容器健康检查；GitHub Release v3.3.0 已发布两个安装包附件。 (12/13)
 - **T3** [done] 删除工作区临时目录 .docker-config（含 GHCR 登录凭据），确认没有残留 token 文件。 — GHCR 临时登录凭据已清理。 (12/18)
 - **T4** [done] 完整采用清岚 II v1.3.1 模板的 React 19 + Vite + TypeScript 技术栈，重做 MoA — 3.4.0：用清岚 II 模板 React 19 + Vite 重做整个 WebUI，浏览器全流程验证通过，CI 双平台绿，Release 与 GHCR 镜像已发布。 (12/18)
 - **T5** [done] 补写项目 features 卡片：追加 3.4.0 WebUI 重做与发布的两条记录（F146、F147），并提交归档产 — 3.4.0 项目卡片记录已补写并推送（F146/F147，main=4976633）。 (12/18)
+- **T6** [done] 添加每个种类媒体的选择路径功能：番剧 / 电影 / 电视剧 / 音乐 四类各有独立目录设置，并提供类似截图的目录选择弹窗 — 3.4.1 已实现并全套发布：四类媒体目录选择/排除文件夹/应用内更新/间距优化；CI 全绿，tag/Release/Setup.exe/便携 zip/Docker 均已验证。 (12/25)

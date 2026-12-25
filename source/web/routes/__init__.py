@@ -33,6 +33,7 @@ from . import library      # noqa: F401,E402
 from . import media        # noqa: F401,E402
 from . import music        # noqa: F401,E402
 from . import ads          # noqa: F401,E402
+from . import client_state  # noqa: F401,E402
 from . import system       # noqa: F401,E402
 
 __all__ = ["api", "ok", "fail", "body"]

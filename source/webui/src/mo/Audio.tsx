@@ -4,6 +4,7 @@ import {
 import { ChevronUp, ListMusic, Music2, Pause, Play, Repeat, Repeat1, Shuffle, SkipBack, SkipForward, Volume2, VolumeX, X } from 'lucide-react';
 import { api } from './api';
 import type { MusicLibraryItem, Song } from './types';
+import { getServerState, setServerState, useServerStateKey, useServerStateLoaded } from './serverState';
 
 export interface AudioTrack {
   id: string; kind: 'local' | 'remote'; name: string; artist?: string; album?: string;
@@ -39,52 +40,105 @@ const AudioCtx = createContext<AudioContextValue | null>(null);
 export function useAudio(): AudioContextValue {
   const v = useContext(AudioCtx); if (!v) throw new Error('useAudio outside AudioProvider'); return v;
 }
-const PREF_KEY = 'moanime.audio.prefs';
-const STATE_KEY = 'moanime.audio.state';
-function readJson<T>(key: string, fallback: T): T { try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) as T : fallback; } catch { return fallback; } }
-function writeJson(key: string, value: unknown) { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* */ } }
+interface AudioPrefsShape { volume?: number; muted?: boolean; mode?: string }
+interface AudioSavedShape { tracks?: AudioTrack[]; index?: number; time?: number }
+function readAudioPrefs(): AudioPrefsShape {
+  const v = getServerState()['audio.prefs'];
+  return v && typeof v === 'object' ? v as AudioPrefsShape : {};
+}
+function readAudioSaved(): AudioSavedShape | null {
+  const v = getServerState()['audio.state'];
+  return v && typeof v === 'object' ? v as AudioSavedShape : null;
+}
+function savedQueue(): AudioTrack[] {
+  const saved = readAudioSaved();
+  return saved && Array.isArray(saved.tracks) ? saved.tracks.slice(0, 100) : [];
+}
+function savedTime(q: AudioTrack[]): number {
+  const saved = readAudioSaved();
+  return q.length && saved && typeof saved.time === 'number' && isFinite(saved.time) ? saved.time : 0;
+}
+function savedIndex(q: AudioTrack[]): number {
+  const saved = readAudioSaved();
+  if (!q.length || !saved) return -1;
+  return Math.min(q.length - 1, Math.max(0, Number(saved.index ?? 0) || 0));
+}
 
 export function AudioProvider({ children }: { children: ReactNode }) {
-  const [queue, setQueue] = useState<AudioTrack[]>([]);
-  const [index, setIndex] = useState(-1);
+  const [queue, setQueue] = useState<AudioTrack[]>(() => savedQueue());
+  const [index, setIndex] = useState<number>(() => savedIndex(savedQueue()));
   const [playing, setPlaying] = useState(false);
-  const [time, setTime] = useState(0);
+  const [time, setTime] = useState<number>(() => savedTime(savedQueue()));
   const [duration, setDuration] = useState(0);
-  const [volume, setVolumeState] = useState(0.9);
-  const [muted, setMuted] = useState(false);
-  const [mode, setMode] = useState<Mode>('order');
+  const [volume, setVolumeState] = useState<number>(() => {
+    const prefs = readAudioPrefs();
+    return typeof prefs.volume === 'number' ? clampNum(prefs.volume, 0, 1) : 0.9;
+  });
+  const [muted, setMuted] = useState<boolean>(() => readAudioPrefs().muted === true);
+  const [mode, setMode] = useState<Mode>(() => {
+    const m = readAudioPrefs().mode;
+    return m === 'one' || m === 'shuffle' || m === 'order' ? m : 'order';
+  });
   const [queueOpen, setQueueOpen] = useState(false);
   const audioRef = useRef<HTMLAudioElement>(null);
   const queueRef = useRef<AudioTrack[]>([]); queueRef.current = queue;
   const indexRef = useRef(-1); indexRef.current = index;
   const modeRef = useRef<Mode>('order'); modeRef.current = mode;
+  const timeRef = useRef(0); timeRef.current = time;
   const pendingSeekRef = useRef(0);
+  const bootRef = useRef(false);
+  if (!bootRef.current) { bootRef.current = true; pendingSeekRef.current = queue.length ? time : 0; }
   const cacheRef = useRef<Record<string, { src: string; at: number }>>({});
   const retriedRef = useRef<Record<string, boolean>>({});
   const saveRef = useRef(0);
+  const saveTimerRef = useRef(0);
 
-  const persist = useCallback((q: AudioTrack[], i: number, t: number) => {
-    if (!q.length) { try { localStorage.removeItem(STATE_KEY); } catch { /* */ } return; }
-    writeJson(STATE_KEY, { tracks: q.slice(0, 100), index: i, time: t });
-  }, []);
-  const savePrefs = useCallback(() => {
-    writeJson(PREF_KEY, { volume, muted, mode });
-  }, [volume, muted, mode]);
+  /* 服务端快照：主题之外的音频偏好与队列/曲目/进度都从服务端读取并实时同步 */
+  const serverLoaded = useServerStateLoaded();
+  const serverPrefs = useServerStateKey<AudioPrefsShape | undefined>('audio.prefs', undefined);
+  const serverSaved = useServerStateKey<AudioSavedShape | null | undefined>('audio.state', undefined) ?? null;
 
-  /* restore */
   useEffect(() => {
-    const prefs = readJson<{ volume?: number; muted?: boolean; mode?: string }>(PREF_KEY, {});
-    if (typeof prefs.volume === 'number') setVolumeState(clampNum(prefs.volume, 0, 1));
-    if (typeof prefs.muted === 'boolean') setMuted(prefs.muted);
-    if (prefs.mode === 'one' || prefs.mode === 'shuffle' || prefs.mode === 'order') setMode(prefs.mode);
-    const saved = readJson<{ tracks?: AudioTrack[]; index?: number; time?: number } | null>(STATE_KEY, null);
-    if (saved && Array.isArray(saved.tracks) && saved.tracks.length) {
-      setQueue(saved.tracks.slice(0, 100));
-      const i = clampNum(saved.index ?? 0, 0, saved.tracks.length - 1);
-      setIndex(i); pendingSeekRef.current = saved.time || 0;
-      setTime(saved.time || 0);
+    if (!serverPrefs || typeof serverPrefs !== 'object') return;
+    if (typeof serverPrefs.volume === 'number') setVolumeState(clampNum(serverPrefs.volume, 0, 1));
+    if (typeof serverPrefs.muted === 'boolean') setMuted(serverPrefs.muted);
+    if (serverPrefs.mode === 'one' || serverPrefs.mode === 'shuffle' || serverPrefs.mode === 'order') setMode(serverPrefs.mode);
+  }, [serverPrefs]);
+
+  const localStateJson = JSON.stringify(queue.length ? { tracks: queue.slice(0, 100), index, time: Math.round(time) } : null);
+  const localStateJsonRef = useRef(localStateJson);
+  localStateJsonRef.current = localStateJson;
+  const lastSentAudioRef = useRef('');
+  useEffect(() => {
+    if (!serverLoaded) return; // 首屏用缓存初始化，等服务端返回后再做远端同步
+    const incoming = JSON.stringify(serverSaved ?? null);
+    if (incoming === localStateJsonRef.current || incoming === lastSentAudioRef.current) return;
+    const saved = serverSaved;
+    if (!saved || !Array.isArray(saved.tracks) || !saved.tracks.length) {
+      if (queueRef.current.length) {
+        audioRef.current?.pause();
+        queueRef.current = []; indexRef.current = -1;
+        setQueue([]); setIndex(-1); setTime(0); setDuration(0); setPlaying(false);
+      }
+      return;
     }
-  }, []);
+    const tracks = saved.tracks.slice(0, 100);
+    const nextIndex = Math.min(tracks.length - 1, Math.max(0, Number(saved.index ?? 0) || 0));
+    const nextTime = typeof saved.time === 'number' && isFinite(saved.time) ? saved.time : 0;
+    const prevTrack = queueRef.current[indexRef.current];
+    const nextTrack = tracks[nextIndex];
+    const trackChanged = !prevTrack || !nextTrack || prevTrack.id !== nextTrack.id;
+    queueRef.current = tracks; indexRef.current = nextIndex;
+    setQueue(tracks); setIndex(nextIndex); setTime(nextTime);
+    pendingSeekRef.current = nextTime;
+    if (trackChanged) {
+      const el = audioRef.current;
+      if (el) { el.pause(); el.removeAttribute('src'); el.load(); }
+      setPlaying(false); setDuration(0);
+    } else if (audioRef.current && audioRef.current.src && Math.abs(audioRef.current.currentTime - nextTime) > 2) {
+      audioRef.current.currentTime = nextTime;
+    }
+  }, [serverSaved, serverLoaded]);
 
   /* apply volume/muted to element */
   useEffect(() => {
@@ -202,14 +256,38 @@ export function AudioProvider({ children }: { children: ReactNode }) {
     setIndex(-1); setPlaying(false); setTime(0); setDuration(0);
   }, []);
 
-  /* persist queue/index/time on change */
-  useEffect(() => { savePrefs(); }, [mode, muted, volume, savePrefs]);
+  /* 持久化到服务端（多端共享）：偏好立即合并；队列/进度 1.5s 节流 + 尾触发 */
   useEffect(() => {
-    if (!queue.length) { try { localStorage.removeItem(STATE_KEY); } catch { /* */ } return; }
-    if (Date.now() - saveRef.current < 1500) return;
+    const cur = getServerState()['audio.prefs'];
+    const next = { volume, muted, mode };
+    if (JSON.stringify(cur) === JSON.stringify(next)) return;
+    setServerState('audio.prefs', next);
+  }, [mode, muted, volume]);
+
+  const persistAudioState = useCallback(() => {
+    const state = queueRef.current.length
+      ? { tracks: queueRef.current.slice(0, 100), index: indexRef.current, time: timeRef.current }
+      : null;
+    const cur = getServerState()['audio.state'] ?? null;
+    if (JSON.stringify(cur) === JSON.stringify(state)) return;
+    lastSentAudioRef.current = JSON.stringify(state);
+    setServerState('audio.state', state);
     saveRef.current = Date.now();
-    persist(queue, index, time);
-  }, [queue, index, time, persist]);
+  }, []);
+  const persistRef = useRef(persistAudioState);
+  persistRef.current = persistAudioState;
+  useEffect(() => {
+    const elapsed = Date.now() - saveRef.current;
+    if (elapsed >= 1500) {
+      window.clearTimeout(saveTimerRef.current); saveTimerRef.current = 0;
+      persistRef.current();
+      return undefined;
+    }
+    if (!saveTimerRef.current) {
+      saveTimerRef.current = window.setTimeout(() => { saveTimerRef.current = 0; persistRef.current(); }, 1500 - elapsed);
+    }
+    return undefined;
+  }, [queue, index, time]);
 
   const onError = useCallback(() => {
     const track = queueRef.current[indexRef.current]; if (!track) return;

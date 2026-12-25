@@ -54,6 +54,7 @@ CREATE TABLE IF NOT EXISTS tasks (
     speed         REAL NOT NULL DEFAULT 0,
     segments_total INTEGER NOT NULL DEFAULT 0,
     segments_done  INTEGER NOT NULL DEFAULT 0,
+    resume_bytes  INTEGER NOT NULL DEFAULT 0,
     retries       INTEGER NOT NULL DEFAULT 0,
     message       TEXT DEFAULT '',
     error         TEXT DEFAULT '',
@@ -79,6 +80,12 @@ CREATE TABLE IF NOT EXISTS search_history (
     id            INTEGER PRIMARY KEY AUTOINCREMENT,
     keyword       TEXT NOT NULL,
     created_at    TEXT DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS client_state (
+    key         TEXT PRIMARY KEY,
+    value       TEXT NOT NULL,
+    updated_at  REAL NOT NULL DEFAULT 0
 );
 
 CREATE INDEX IF NOT EXISTS idx_tasks_status ON tasks(status);
@@ -130,6 +137,7 @@ class Database:
                 "source_id": "INTEGER NOT NULL DEFAULT 0",
                 "episode_url": "TEXT DEFAULT ''",
                 "anime_url": "TEXT DEFAULT ''",
+                "resume_bytes": "INTEGER NOT NULL DEFAULT 0",
             },
         }
         for table, columns in wanted.items():
@@ -158,6 +166,43 @@ class Database:
     def query_one(self, sql: str, params=()):
         row = self.conn.execute(sql, params).fetchone()
         return dict(row) if row else None
+
+    # ------------------------------------------------------------ 服务端客户端状态
+    def client_state_all(self) -> dict:
+        """读取全部服务端客户端状态（key → 解析后的 JSON 值）。"""
+        out = {}
+        for row in self.query("SELECT key, value FROM client_state"):
+            try:
+                out[row["key"]] = json.loads(row["value"])
+            except Exception:  # noqa: BLE001
+                continue
+        return out
+
+    def client_state_set(self, values: dict, only_missing: bool = False) -> dict:
+        """写入一组客户端状态，返回实际写入的键值。
+
+        only_missing=True 时只插入数据库里尚不存在的 key（用于浏览器旧 localStorage 首次迁移），
+        已存在的服务端值优先、不被覆盖。
+        """
+        applied = {}
+        now = time.time()
+        with self._write_lock:
+            for key, value in (values or {}).items():
+                raw = json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+                if only_missing:
+                    cur = self.conn.execute(
+                        "INSERT OR IGNORE INTO client_state(key, value, updated_at) VALUES (?,?,?)",
+                        (key, raw, now))
+                    if cur.rowcount:
+                        applied[key] = value
+                else:
+                    self.conn.execute(
+                        "INSERT INTO client_state(key, value, updated_at) VALUES (?,?,?) "
+                        "ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at",
+                        (key, raw, now))
+                    applied[key] = value
+            self.conn.commit()
+        return applied
 
     # ------------------------------------------------------------ 源
     def list_sources(self, include_hidden: bool = True):
@@ -290,7 +335,7 @@ class Database:
     _TASK_FIELDS = (
         "source", "anime_name", "episode_name", "episode_num", "url", "save_path",
         "status", "priority", "progress", "total_bytes", "done_bytes", "speed",
-        "segments_total", "segments_done", "retries", "message", "error",
+        "segments_total", "segments_done", "resume_bytes", "retries", "message", "error",
         "started_at", "finished_at",
         # 重试要用：从哪个源、哪个剧集地址解析
         "source_id", "episode_url", "anime_url",

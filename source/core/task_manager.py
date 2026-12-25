@@ -66,14 +66,13 @@ class DownloadManager:
                 self._resize_workers()
                 return
             self._running = True
-            # 上次退出时未完成的任务标记为已中断，避免“僵尸运行中”
-            # 上次没下完的任务重新排队。当前传输层（anime-downloader 的
-            # pySmartDL / HTTP）没有跨进程断点，重新排队等于从头下载。
+            # 上次退出时未完成的任务重新排队；进度/字节字段保留，
+            # 直链由可续传下载器从 .part 断点继续（见 download_engine）。
             stale = db.list_tasks(status="running")
             for task in stale:
                 db.update_task(task["id"], {"status": "queued", "error": "",
                                             "speed": 0,
-                                            "message": "程序重启，已重新排队"})
+                                            "message": "程序重启，已重新排队（将从断点续传）"})
             self._resize_workers()
         logger.info("下载管理器已启动（并发 %d）", self._worker_count)
         resumed = self.resume_pending()
@@ -121,6 +120,13 @@ class DownloadManager:
             control.add_listener(self._on_control_event)
             control.status = "queued"
             control.meta["episode_num"] = record.get("episode_num") or 0
+            # 恢复上次落库的进度现场（UI 在等待续传时不会闪回 0）
+            control.progress = float(record.get("progress") or 0)
+            control.total_bytes = int(record.get("total_bytes") or 0)
+            control.done_bytes = int(record.get("done_bytes") or 0)
+            control.resume_bytes = int(record.get("resume_bytes") or 0)
+            control.save_path = record.get("save_path") or ""
+            control.message = "已恢复，等待从断点续传"
             with self._lock:
                 self._controls[task_id] = control
                 self._counter += 1
@@ -554,23 +560,40 @@ class DownloadManager:
                                         "finished_at": now_str()})
 
     def _on_control_event(self, control: TaskControl) -> None:
+        """进度事件：socket 广播每次更新；写 DB 节流（0.5s 或状态/消息/错误等关键字段变化时立即写）。
+
+        这样刷新页面/重启服务后仍能看到最后落库的进度与速度，又不会因为每个分片
+        都写一次 SQLite 而放大磁盘 IO（断点本身由 .part 文件大小表达）。
+        """
         snapshot = control.snapshot()
-        try:
-            db.update_task(control.id, {
-                "status": snapshot["status"],
-                "progress": snapshot["progress"],
-                "total_bytes": snapshot["total_bytes"],
-                "done_bytes": snapshot["done_bytes"],
-                "speed": snapshot["speed"],
-                "segments_total": snapshot["segments_total"],
-                "segments_done": snapshot["segments_done"],
-                "message": snapshot["message"],
-                "error": snapshot["error"],
-                "save_path": snapshot["save_path"],
-                "retries": snapshot["retries"],
-            })
-        except Exception:
-            pass
+        now = time.time()
+        marks = getattr(self, "_persist_marks", None)
+        if marks is None:
+            marks = self._persist_marks = {}
+        key = (snapshot["status"], snapshot["message"], snapshot["error"], snapshot["save_path"],
+               snapshot["finished_at"], snapshot["retries"])
+        prev = marks.get(control.id)
+        urgent = (prev is None or prev[0] != key
+                  or snapshot["status"] in ("completed", "failed", "canceled"))
+        if urgent or now - prev[1] >= 0.5:
+            try:
+                db.update_task(control.id, {
+                    "status": snapshot["status"],
+                    "progress": snapshot["progress"],
+                    "total_bytes": snapshot["total_bytes"],
+                    "done_bytes": snapshot["done_bytes"],
+                    "resume_bytes": snapshot.get("resume_bytes", 0),
+                    "speed": snapshot["speed"],
+                    "segments_total": snapshot["segments_total"],
+                    "segments_done": snapshot["segments_done"],
+                    "message": snapshot["message"],
+                    "error": snapshot["error"],
+                    "save_path": snapshot["save_path"],
+                    "retries": snapshot["retries"],
+                })
+                marks[control.id] = (key, now)
+            except Exception:
+                pass
         self._broadcast("task_update", snapshot)
 
     # ------------------------------------------------------------ 控制

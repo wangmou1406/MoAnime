@@ -12,6 +12,7 @@ anime_downloader.downloader 提供三种传输后端，本项目直接沿用，�
 hakuneko 是 Electron 应用，代码无法嵌进 Flask；它的下载模型——连接器拿到直链后
 入队、按任务重试、下完做后处理——由 task_manager 的队列与这里的 retry 包装承担。
 """
+import json
 import os
 import re
 import shutil
@@ -448,6 +449,257 @@ def _clean_parts(path: str):
         pass
 
 
+_RESUME_PART_SUFFIX = ".part"
+_RESUME_META_SUFFIX = ".resume.json"
+
+
+def resume_meta_path(target: str) -> str:
+    return target + _RESUME_META_SUFFIX
+
+
+def _read_resume_meta(target: str) -> dict:
+    try:
+        with open(resume_meta_path(target), "r", encoding="utf-8") as fh:
+            raw = json.load(fh)
+        return raw if isinstance(raw, dict) else {}
+    except Exception:  # noqa: BLE001
+        return {}
+
+
+def _write_resume_meta(target: str, meta: dict) -> None:
+    path = resume_meta_path(target)
+    try:
+        os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump(meta, fh, ensure_ascii=False)
+        os.replace(tmp, path)
+    except OSError:
+        pass
+
+
+def _remove_resume_meta(target: str) -> None:
+    try:
+        os.remove(resume_meta_path(target))
+    except OSError:
+        pass
+
+
+def _discard_resume_files(target: str) -> None:
+    for path in (target + _RESUME_PART_SUFFIX, resume_meta_path(target)):
+        try:
+            if os.path.isfile(path):
+                os.remove(path)
+        except OSError:
+            pass
+
+
+def _parse_content_range(value: str):
+    """解析 'bytes 100-199/200' → (start, total)；total 为 '*' 或解析失败时 total=0。"""
+    match = re.match(r"bytes\s+(\d+)-(\d+)/(\d+|\*)", value or "")
+    if not match:
+        return None, 0
+    total = int(match.group(3)) if match.group(3).isdigit() else 0
+    return int(match.group(1)), total
+
+
+class _ResumeHTTPDownloader:
+    """支持跨进程断点续传的单连接 HTTP Range 下载器。
+
+    数据先写 <target>.part，旁边 <target>.resume.json 记校验信息（总长 / ETag /
+    Last-Modified）。续传时带 Range 与 If-Range：
+      · 206 且 Content-Range 起点/总长一致 → 追加写 .part；
+      · 200（服务器不支持 Range 或资源已变化）→ 丢弃旧断点从头写；
+      · 连接中断/暂停 → 保留 .part 与 checkpoint，下次从已有字节继续；
+      · 校验通过后 os.replace(.part → target)，完成下载。
+    """
+
+    CHUNK = 256 * 1024
+
+    def __init__(self, session, source, target, info, control):
+        self.session = session
+        self.source = source
+        self.target = target
+        self.info = info
+        self.control = control
+        self.part = target + _RESUME_PART_SUFFIX
+        self.total = int(info.get("total") or 0)
+        self.etag = str(info.get("etag") or "")
+        self.last_modified = str(info.get("last_modified") or "")
+        self.resumed_offset = 0   # 本次从断点沿用的起始字节数（0 = 从头下载）
+
+    def _size(self) -> int:
+        try:
+            return os.path.getsize(self.part) if os.path.isfile(self.part) else 0
+        except OSError:
+            return 0
+
+    def _persist_meta(self) -> None:
+        _write_resume_meta(self.target, {
+            "version": 1, "url": self.source.stream_url, "total": int(self.total or 0),
+            "etag": self.etag, "last_modified": self.last_modified, "updated_at": time.time(),
+        })
+
+    def _baseline(self, have: int, total: int, message: str = "") -> None:
+        fields = {
+            "done_bytes": int(have), "total_bytes": int(total),
+            "resume_bytes": int(self.resumed_offset),
+            "progress": round(min(99.5, have * 100.0 / total), 2) if total else 0.0,
+            "speed": 0, "phase": "direct", "connections": 1,
+        }
+        if message:
+            fields["message"] = message
+        self.control.set(**fields)
+
+    def download(self) -> str:
+        control = self.control
+        meta = _read_resume_meta(self.target)
+        have = self._size()
+        resumable = bool(have > 0 and meta and meta.get("version") == 1)
+        if resumable and meta.get("total") and self.total and int(meta["total"]) != self.total:
+            resumable = False
+        if resumable:
+            if self.total <= 0:
+                self.total = int(meta.get("total") or 0)
+            if self.total and have > self.total:
+                resumable = False
+            elif self.total and have == self.total:
+                try:
+                    os.replace(self.part, self.target)
+                    _remove_resume_meta(self.target)
+                    self.resumed_offset = have
+                    self._baseline(have, self.total, "断点已完成")
+                    return self.target
+                except OSError:
+                    resumable = False
+        if not resumable:
+            _discard_resume_files(self.target)
+            have = 0
+        resume_from = have
+        self.resumed_offset = resume_from
+        resumed_once = False
+
+        while True:
+            control.check()
+            headers = _prepare_headers(self.source)
+            headers["Accept-Encoding"] = "identity"
+            if resume_from > 0:
+                headers["Range"] = "bytes=%d-" % resume_from
+                validator = self.etag or self.last_modified
+                if validator:
+                    headers["If-Range"] = validator
+            try:
+                resp = self.session.get(
+                    self.source.stream_url, headers=headers, stream=True, timeout=(15, 90),
+                    verify=bool(config.get("verify_ssl", False)))
+            except requests.RequestException as exc:
+                raise DownloadError("连不上源站：%s" % exc.__class__.__name__) from exc
+
+            paused = False
+            interrupted = None
+            try:
+                with resp:
+                    code = resp.status_code
+                    if code >= 400 and not (code == 416 and resume_from > 0):
+                        raise DownloadError("源站返回 HTTP %d" % code)
+                    if code == 416:
+                        _discard_resume_files(self.target)
+                        raise DownloadError("断点位置无效（HTTP 416），已清除断点，重试将从头下载")
+                    started_from = resume_from
+                    if resume_from > 0 and code == 206:
+                        start, total = _parse_content_range(resp.headers.get("Content-Range") or "")
+                        if (start is not None and start != resume_from) or \
+                                (total and self.total and total != self.total):
+                            code = 200  # 起点/总长对不上 → 当作资源变化
+                        elif total:
+                            self.total = total
+                    if resume_from > 0 and code == 200:
+                        # 服务器不支持 Range 或 If-Range 校验没通过：旧断点作废
+                        _discard_resume_files(self.target)
+                        resume_from = 0
+                        started_from = 0
+                        self.resumed_offset = 0
+                        control.set(progress=0.0, done_bytes=0, total_bytes=self.total,
+                                    resume_bytes=0, message="资源已变化或服务器不支持续传，从头下载")
+                    if code == 200:
+                        mode = "wb"
+                        length = resp.headers.get("Content-Length") or ""
+                        if length.isdigit():
+                            self.total = int(length)
+                    elif code == 206:
+                        mode = "ab"
+                    else:
+                        raise DownloadError("源站返回了意外的 HTTP %d" % code)
+                    self.etag = resp.headers.get("ETag") or self.etag
+                    self.last_modified = resp.headers.get("Last-Modified") or self.last_modified
+                    self._persist_meta()
+                    self._baseline(started_from, self.total,
+                                   ("从断点继续下载（已下 %s）" % human_size(started_from))
+                                   if started_from > 0 else "正在下载…")
+                    if started_from > 0:
+                        resumed_once = True
+                    try:
+                        with open(self.part, mode) as fh:
+                            for chunk in resp.iter_content(chunk_size=self.CHUNK):
+                                if not chunk:
+                                    continue
+                                fh.write(chunk)
+                                control.update_bytes(len(chunk))
+                                if control.stop_event.is_set():
+                                    raise DownloadCanceled()
+                                if control.is_paused():
+                                    paused = True
+                                    break
+                            try:
+                                fh.flush()
+                                os.fsync(fh.fileno())
+                            except OSError:
+                                pass
+                    except DownloadCanceled:
+                        raise
+                    except Exception as exc:  # noqa: BLE001
+                        interrupted = exc
+            except DownloadCanceled:
+                _discard_resume_files(self.target)
+                control.set(speed=0)
+                raise
+            except DownloadError:
+                raise
+
+            if paused:
+                resume_from = self._size()
+                self._baseline(resume_from, self.total, "已暂停（断点已保存）")
+                control.set(speed=0)
+                while control.is_paused():
+                    if control.stop_event.is_set():
+                        _discard_resume_files(self.target)
+                        raise DownloadCanceled()
+                    time.sleep(0.2)
+                control.set(message="继续下载…", speed=0)
+                continue
+            if interrupted is not None:
+                resume_from = self._size()
+                self._baseline(resume_from, self.total)
+                raise DownloadError("下载中断（%s），断点已保存" % str(interrupted)[:80])
+            size = self._size()
+            if self.total and size < self.total:
+                resume_from = size
+                raise DownloadError("连接提前结束：已下 %s / %s，断点已保存"
+                                    % (human_size(size), human_size(self.total)))
+            if self.total and size > self.total:
+                _discard_resume_files(self.target)
+                raise DownloadError("下载内容超过预期大小，已清除异常断点")
+            if size <= 0:
+                raise DownloadError("没有拿到数据")
+            try:
+                os.replace(self.part, self.target)
+            except OSError as exc:
+                raise DownloadError("保存文件失败：%s" % exc) from exc
+            _remove_resume_meta(self.target)
+            self._baseline(size, size or self.total, "断点续传完成" if resumed_once else "下载完成")
+            return self.target
+
+
 # ---------------------------------------------------------------- 引擎
 class DownloadEngine:
     """一个任务从 URL 到落地文件的流程：探测 → 交给上游下载器 → 收尾。"""
@@ -473,8 +725,7 @@ class DownloadEngine:
                                      candidates=candidates)
 
         control.set(status="running", started_at=_now(), message="探测下载地址",
-                    phase="probing", error="", retries=0, progress=0.0,
-                    done_bytes=0, total_bytes=0, speed=0)
+                    phase="probing", error="", retries=0, speed=0)
         try:
             info = self._probe(url, referer, headers)
             if info["is_html"]:
@@ -501,6 +752,10 @@ class DownloadEngine:
             if info["total"]:
                 self._check_space(target, info["total"])
             control.set(save_path=target)
+            if info["is_m3u8"]:
+                control.set(progress=0.0, done_bytes=0, total_bytes=0, resume_bytes=0)
+            else:
+                self._prepare_resume_control(control, target, info)
 
             source = _Source(info["final_url"] or url, headers, referer)
             attempts = max(1, int(config.get("max_retries", 3) or 1))
@@ -554,26 +809,46 @@ class DownloadEngine:
             raise
 
     # ---------------------------------------------------------------- 直链
+    def _prepare_resume_control(self, control, target, info):
+        """下载开始前按已有 .part/.resume.json 设置初始进度（不清零可续传的断点）。"""
+        part = target + _RESUME_PART_SUFFIX
+        meta = _read_resume_meta(target)
+        try:
+            have = os.path.getsize(part) if os.path.isfile(part) else 0
+        except OSError:
+            have = 0
+        total = int(info.get("total") or 0)
+        resumable = bool(have > 0 and meta and meta.get("version") == 1)
+        if resumable and meta.get("total") and total and int(meta["total"]) != total:
+            resumable = False
+        if resumable:
+            if total <= 0:
+                total = int(meta.get("total") or 0)
+            progress = round(min(99.5, have * 100.0 / total), 2) if total else 0.0
+            control.set(total_bytes=total, done_bytes=have, progress=progress, resume_bytes=have,
+                        message="发现断点：已下 %s，继续续传" % human_size(have))
+        else:
+            _discard_resume_files(target)
+            control.set(total_bytes=total, done_bytes=0, progress=0.0, resume_bytes=0)
+
     def _run_direct(self, control, source, info, target):
-        backend = str(config.get("downloader", "pySmartDL") or "pySmartDL")
+        backend = str(config.get("downloader", "resume") or "resume")
         control.set(phase="direct")
         total = int(info.get("total") or 0)
-        path = target.replace("\\", "/")
-        if backend.lower() == "http":
-            span = max(1024 * 1024, total // 4) if total else 0
-            downloader = _RangedHTTPDownloader(source, path, force=True,
-                                               range_size=span or None,
-                                               callback=lambda *a: None)
-            downloader.control = control
-            downloader.total_hint = total
-            control.set(message="Range 分段下载（单连接）")
-        else:
+        has_checkpoint = bool(_read_resume_meta(target)) and os.path.isfile(target + _RESUME_PART_SUFFIX)
+        if backend.lower() == "pysmartdl" and not has_checkpoint:
+            # 可选高速内核：多线程分块，但不支持跨进程断点续传
+            path = target.replace("\\", "/")
             downloader = _SmartDLDownloader(source, path, force=True,
                                             range_size=None,
                                             callback=lambda *a: None)
             downloader.control = control
             downloader.total_hint = total
-        downloader.download()
+            downloader.download()
+        else:
+            # 默认 resume（以及 http / 已有断点）：单连接 Range + checkpoint，可断点续传
+            downloader = _ResumeHTTPDownloader(self.http, source, target, info, control)
+            downloader.download()
 
         size = os.path.getsize(target) if os.path.exists(target) else 0
         if info["total"] and size < info["total"]:
@@ -704,9 +979,15 @@ class DownloadEngine:
                             verify=bool(config.get("verify_ssl", False)))
         except requests.RequestException as exc:
             raise DownloadError("连不上源站：%s" % exc.__class__.__name__)
+        etag = ""
+        last_modified = ""
+        accept_ranges = ""
         with resp:
             if resp.status_code >= 400:
                 raise DownloadError("源站返回 HTTP %d" % resp.status_code)
+            etag = resp.headers.get("ETag") or ""
+            last_modified = resp.headers.get("Last-Modified") or ""
+            accept_ranges = resp.headers.get("Accept-Ranges") or ""
             ctype = (resp.headers.get("Content-Type") or "").lower()
             head = b""
             try:
@@ -735,7 +1016,8 @@ class DownloadEngine:
                    or sniff.startswith(b"<!doctype")
                    or sniff.startswith(b"<html"))
         return {"url": url, "final_url": final_url, "total": total,
-                "is_m3u8": is_m3u8, "is_html": is_html, "content_type": ctype}
+                "is_m3u8": is_m3u8, "is_html": is_html, "content_type": ctype,
+                "etag": etag, "last_modified": last_modified, "accept_ranges": accept_ranges}
 
     def _playlist_duration(self, url: str, source: _Source) -> float:
         """读 m3u8 算总时长，让 ffmpeg 的进度有分母；失败就返回 0。"""
@@ -831,6 +1113,24 @@ class DownloadEngine:
                 for name in files:
                     path = os.path.join(root, name)
                     suffix = name.lower()
+                    # 断点续传现场：*.part + 同名 *.resume.json 是活跃断点，不能当垃圾清掉
+                    if suffix.endswith(".part"):
+                        meta_path = path[:-5] + _RESUME_META_SUFFIX
+                        if os.path.isfile(meta_path):
+                            try:
+                                keep_days = float(config.get("temp_keep_days", 7) or 0)
+                                newest = max(os.path.getmtime(path), os.path.getmtime(meta_path))
+                                if keep_days <= 0 or (time.time() - newest) <= keep_days * 86400:
+                                    continue
+                            except OSError:
+                                continue
+                            for stale_path in (path, meta_path):
+                                try:
+                                    os.remove(stale_path)
+                                except OSError:
+                                    pass
+                            removed += 1
+                            continue
                     stale = suffix.endswith((".part", ".merging", ".tmp"))
                     if not stale and _PART_RE.search(name) and name[:-4].endswith((".mp4", ".ts", ".m3u8")):
                         stale = True
