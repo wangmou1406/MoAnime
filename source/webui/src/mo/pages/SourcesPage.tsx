@@ -1,3 +1,4 @@
+import { GButton, GInput, GSelect, GlassPanel, LGSwitch } from '../../components/glisse';
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowDown, ArrowUp, Download, FlaskConical, Plus, Settings2, Trash2, Upload, Wand2 } from 'lucide-react';
 import { PageHeader } from '../../components/PageHeader';
@@ -125,21 +126,21 @@ export function SourcesPage() {
       <PageHeader kicker="工作区" title="动漫源" description={'共 ' + sources.length + ' 个源 · ' + enabledCount + ' 个启用 · 拖动优先级用上移/下移或智能排序'}
         actions={<>
           <a className="btn btn-secondary btn-sm" href="/api/sources/export?download=1"><Download size={15} /> 导出</a>
-          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setImportOpen(true)}><Upload size={15} /> 导入</button>
-          <button type="button" className="btn btn-primary btn-sm" onClick={openAdd}><Plus size={15} /> 添加源</button>
+          <GButton type="button" className="btn btn-secondary btn-sm" onClick={() => setImportOpen(true)}><Upload size={15} /> 导入</GButton>
+          <GButton type="button" className="btn btn-primary btn-sm" onClick={openAdd}><Plus size={15} /> 添加源</GButton>
         </>} />
 
       <div className="mo-toolbar-row">
         <span className="text-dim">优先级：{sources.slice(0, 4).map((s) => s.name).join(' › ')}{sources.length > 4 ? ' …' : ''}</span>
         <span className="grow" />
-        <button type="button" className="btn btn-secondary btn-sm" onClick={sortByQuality}><Wand2 size={14} /> 按质量排序</button>
-        <button type="button" className="btn btn-secondary btn-sm" onClick={demoteAds}><Settings2 size={14} /> 广告源降权</button>
+        <GButton type="button" className="btn btn-secondary btn-sm" onClick={sortByQuality}><Wand2 size={14} /> 按质量排序</GButton>
+        <GButton type="button" className="btn btn-secondary btn-sm" onClick={demoteAds}><Settings2 size={14} /> 广告源降权</GButton>
       </div>
 
       <div className="mo-source-list">
-        {sources.length === 0 && <div className="panel mo-empty-block"><strong>还没有动漫源</strong><span>点击右上角「添加源」，或导入一份配置。</span></div>}
+        {sources.length === 0 && <GlassPanel className="panel mo-empty-block"><strong>还没有动漫源</strong><span>点击右上角「添加源」，或导入一份配置。</span></GlassPanel>}
         {sources.map((source, index) => (
-          <article key={source.id} className={cn('panel mo-source-card', !source.enabled && 'is-disabled')}>
+          <GlassPanel key={source.id} className={cn('panel mo-source-card', !source.enabled && 'is-disabled')}>
             <div className="mo-source-index">{String(index + 1).padStart(2, '0')}</div>
             <div className="mo-source-main">
               <div className="mo-source-title">
@@ -160,39 +161,36 @@ export function SourcesPage() {
               {source.last_error && <p className="mo-source-error">最近错误：{source.last_error}</p>}
             </div>
             <div className="mo-source-ops">
-              <label className="mo-switch" title={source.enabled ? '点击停用' : '点击启用'}>
-                <input type="checkbox" checked={source.enabled} onChange={() => void toggle(source)} aria-label={'启用 ' + source.name} />
-                <span aria-hidden="true" />
-              </label>
-              <button type="button" className="btn btn-secondary btn-sm" disabled={testingId === source.id} onClick={() => void test(source)}>
+              <LGSwitch checked={source.enabled} onCheckedChange={() => void toggle(source)} aria-label={'启用 ' + source.name} title={source.enabled ? '点击停用' : '点击启用'} />
+              <GButton type="button" className="btn btn-secondary btn-sm" disabled={testingId === source.id} onClick={() => void test(source)}>
                 <FlaskConical size={14} /> {testingId === source.id ? '测试中…' : '测试'}
-              </button>
-              <button type="button" className="btn btn-secondary btn-sm" onClick={() => openEdit(source)}><Settings2 size={14} /> 编辑</button>
-              <button type="button" className="icon-btn" disabled={index === 0 || busy} onClick={() => void move(index, -1)} aria-label="上移"><ArrowUp size={16} /></button>
-              <button type="button" className="icon-btn" disabled={index === sources.length - 1 || busy} onClick={() => void move(index, 1)} aria-label="下移"><ArrowDown size={16} /></button>
-              <button type="button" className="icon-btn is-danger" onClick={() => void remove(source)} aria-label={'删除 ' + source.name}><Trash2 size={16} /></button>
+              </GButton>
+              <GButton type="button" className="btn btn-secondary btn-sm" onClick={() => openEdit(source)}><Settings2 size={14} /> 编辑</GButton>
+              <GButton type="button" className="icon-btn" disabled={index === 0 || busy} onClick={() => void move(index, -1)} aria-label="上移"><ArrowUp size={16} /></GButton>
+              <GButton type="button" className="icon-btn" disabled={index === sources.length - 1 || busy} onClick={() => void move(index, 1)} aria-label="下移"><ArrowDown size={16} /></GButton>
+              <GButton type="button" className="icon-btn is-danger" onClick={() => void remove(source)} aria-label={'删除 ' + source.name}><Trash2 size={16} /></GButton>
             </div>
-          </article>
+          </GlassPanel>
         ))}
       </div>
 
       <Modal open={!!editing} onClose={() => setEditing(null)} size="lg"
              title={editing?.id ? '编辑动漫源' : '添加动漫源'}
              footer={<>
-               <button type="button" className="btn btn-secondary btn-sm" onClick={() => setEditing(null)}>取消</button>
-               <button type="button" className="btn btn-primary btn-sm" onClick={() => void save()}>保存</button>
+               <GButton type="button" className="btn btn-secondary btn-sm" onClick={() => setEditing(null)}>取消</GButton>
+               <GButton type="button" className="btn btn-primary btn-sm" onClick={() => void save()}>保存</GButton>
              </>}>
         {editing && (
           <div className="mo-form-grid">
-            <label className="mo-field"><span>名称</span><input className="input" value={editing.form.name} onChange={(e) => setEditing({ ...editing, form: { ...editing.form, name: e.target.value } })} /></label>
+            <label className="mo-field"><span>名称</span><GInput className="input" value={editing.form.name} onChange={(e: any) => setEditing({ ...editing, form: { ...editing.form, name: e.target.value } })} /></label>
             <label className="mo-field"><span>类型</span>
-              <select className="select" value={editing.form.type} onChange={(e) => changeType(e.target.value)}>
+              <GSelect className="select" value={editing.form.type} onChange={(e: any) => changeType(e.target.value)}>
                 {sourceTypes.map((t) => <option key={t.type} value={t.type}>{t.display_name || t.type}</option>)}
-              </select>
+              </GSelect>
             </label>
-            <label className="mo-field mo-field-wide"><span>站点网址</span><input className="input" value={editing.form.base_url} placeholder="https://example.com" onChange={(e) => setEditing({ ...editing, form: { ...editing.form, base_url: e.target.value } })} /></label>
-            <label className="mo-field mo-field-wide"><span>备注</span><input className="input" value={editing.form.note} onChange={(e) => setEditing({ ...editing, form: { ...editing.form, note: e.target.value } })} /></label>
-            <label className="mo-check-chip mo-field-wide"><input type="checkbox" checked={editing.form.enabled} onChange={(e) => setEditing({ ...editing, form: { ...editing.form, enabled: e.target.checked } })} /><span>启用这个源</span></label>
+            <label className="mo-field mo-field-wide"><span>站点网址</span><GInput className="input" value={editing.form.base_url} placeholder="https://example.com" onChange={(e: any) => setEditing({ ...editing, form: { ...editing.form, base_url: e.target.value } })} /></label>
+            <label className="mo-field mo-field-wide"><span>备注</span><GInput className="input" value={editing.form.note} onChange={(e: any) => setEditing({ ...editing, form: { ...editing.form, note: e.target.value } })} /></label>
+            <label className="mo-check-chip mo-field-wide"><GInput type="checkbox" checked={editing.form.enabled} onChange={(e: any) => setEditing({ ...editing, form: { ...editing.form, enabled: e.target.checked } })} /><span>启用这个源</span></label>
             {currentType?.description && <p className="mo-field-hint mo-field-wide">{currentType.description}</p>}
             {currentType?.config_schema && currentType.config_schema.length > 0 && (
               <div className="mo-field-wide mo-schema-hints">
@@ -202,7 +200,7 @@ export function SourcesPage() {
               </div>
             )}
             <label className="mo-field mo-field-wide"><span>源配置（JSON）</span>
-              <textarea className="textarea mono" rows={10} spellCheck={false} value={editing.form.configText} onChange={(e) => setEditing({ ...editing, form: { ...editing.form, configText: e.target.value } })} />
+              <textarea className="textarea mono" rows={10} spellCheck={false} value={editing.form.configText} onChange={(e: any) => setEditing({ ...editing, form: { ...editing.form, configText: e.target.value } })} />
             </label>
           </div>
         )}
@@ -210,12 +208,12 @@ export function SourcesPage() {
 
       <Modal open={importOpen} onClose={() => setImportOpen(false)} size="lg" title="导入动漫源配置"
              footer={<>
-               <button type="button" className="btn btn-secondary btn-sm" onClick={() => setImportOpen(false)}>取消</button>
-               <button type="button" className="btn btn-primary btn-sm" onClick={() => void runImport()}><Upload size={14} /> 开始导入</button>
+               <GButton type="button" className="btn btn-secondary btn-sm" onClick={() => setImportOpen(false)}>取消</GButton>
+               <GButton type="button" className="btn btn-primary btn-sm" onClick={() => void runImport()}><Upload size={14} /> 开始导入</GButton>
              </>}>
         <p className="text-dim">支持粘贴单个源 JSON 对象，或 {'{"sources":[...]}'} 数组格式。</p>
-        <textarea className="textarea mono" rows={14} spellCheck={false} value={importText} placeholder='{"sources": [{"name":"示例源","type":"generic","base_url":"https://example.com","config":{}}]}' onChange={(e) => setImportText(e.target.value)} />
-        <label className="mo-check-chip"><input type="checkbox" checked={overwrite} onChange={(e) => setOverwrite(e.target.checked)} /><span>同名源覆盖</span></label>
+        <textarea className="textarea mono" rows={14} spellCheck={false} value={importText} placeholder='{"sources": [{"name":"示例源","type":"generic","base_url":"https://example.com","config":{}}]}' onChange={(e: any) => setImportText(e.target.value)} />
+        <label className="mo-check-chip"><GInput type="checkbox" checked={overwrite} onChange={(e: any) => setOverwrite(e.target.checked)} /><span>同名源覆盖</span></label>
       </Modal>
 
       <Modal open={!!report} onClose={() => setReport(null)} size="md" title={'测试报告 · ' + (report?.name || '')}>

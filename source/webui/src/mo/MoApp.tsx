@@ -89,6 +89,8 @@ export default function MoApp() {
     root.dataset.font = personalization.fontStyle;
     root.dataset.motion = personalization.reduceMotion ? 'reduced' : 'system';
     root.dataset.accent = personalization.accent ? 'custom' : 'theme';
+    // glisse 的暗/亮模式选择器是 [data-theme="light|dark"]；放到 body 上，原生 dialog 也能继承
+    document.body.dataset.theme = resolvedMode;
     for (const prop of PERSONALIZATION_CSS_VARS) root.style.removeProperty(prop);
     const vars = getPersonalizationVars(theme, resolvedMode, personalization);
     for (const [prop, value] of Object.entries(vars)) root.style.setProperty(prop, value);
@@ -182,7 +184,7 @@ function AppInner(p: InnerProps) {
       {p.personalization.customCss.trim().length > 0 && <style id="ql-user-css">{p.personalization.customCss}</style>}
       <a className="skip-link" href="#main-content" onClick={(event) => { event.preventDefault(); document.getElementById('main-content')?.focus(); }}>跳到主要内容</a>
       <div className="app-shell koi-app">
-        <div className={p.hasWallpaper ? 'ambient-bg has-wallpaper' : 'ambient-bg'} aria-hidden="true">
+        <div className={p.hasWallpaper ? 'ambient-bg has-wallpaper' : 'ambient-bg'} aria-hidden="true" data-glisse-backdrop="">
           {p.hasWallpaper && p.personalization.wallpaper && (
             <>
               <div className="wallpaper-layer" style={{ backgroundImage: 'url("' + p.personalization.wallpaper.replace(/"/g, '%22') + '")', filter: p.personalization.wallpaperBlur > 0 ? 'blur(' + p.personalization.wallpaperBlur + 'px)' : undefined, transform: p.personalization.wallpaperBlur > 0 ? 'scale(1.04)' : undefined }} />

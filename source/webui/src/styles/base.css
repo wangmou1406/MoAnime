@@ -1,3 +1,4 @@
+@layer legacy {
 /* ── Reset & typography ─────────────────────────────────────────────── */
 *, *::before, *::after { box-sizing: border-box; }
 html { min-width: 320px; background: var(--bg-base); scroll-behavior: smooth; overflow-x: clip; }
@@ -280,3 +281,4 @@ html[data-theme="glass"] .readonly-banner { border-radius: 16px; }
 .demo-bar.is-error .demo-label::before { background: var(--danger); }
 .demo-bar.is-loading .demo-label::before { background: var(--info); }
 .demo-bar.is-empty .demo-label::before { background: var(--text-3); }
+}

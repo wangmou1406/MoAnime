@@ -1,3 +1,4 @@
+@layer legacy {
 /* ─────────────────────────────────────────────────────────────────────
    清岚 II · v1.2.0 — KOI-UI inspired workspace shell, workspace tabs,
    account/topbar menus and the login experience.
@@ -509,4 +510,5 @@ html[data-mode="dark"] .login-ambient span:nth-child(3) { background: radial-gra
 }
 @media (prefers-reduced-motion: reduce) {
   .login-ambient span, .login-orbit-turn { animation: none; }
+}
 }

@@ -1,3 +1,4 @@
+@layer legacy {
 /* ============ MoAnime React UI 补充样式（在清岚模板之上） ============ */
 .grow { flex: 1 1 auto; }
 .text-dim { color: var(--text-3); }
@@ -378,4 +379,6 @@
   .mo-settings-group { padding: 16px; }
   .mo-folder-control { flex-wrap: wrap; }
   .mo-folder-control .btn { width: 100%; justify-content: center; }
+}
+
 }

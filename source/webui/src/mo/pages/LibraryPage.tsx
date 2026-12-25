@@ -1,3 +1,4 @@
+import { GButton, GInput, GlassPanel } from '../../components/glisse';
 import { useEffect, useMemo, useState } from 'react';
 import {
   ChevronDown, ChevronRight, DownloadCloud, Eraser, Film, FolderOpen, ListVideo, MessageSquareText, Play, RefreshCw, Scissors, Trash2, Wand2,
@@ -161,25 +162,25 @@ export function LibraryPage() {
     <>
       <PageHeader kicker="媒体" title="媒体库" description={'番剧 ' + typeCounts.anime + ' 部 · 电影 ' + typeCounts.movie + ' 部 · 电视剧 ' + typeCounts.tv + ' 部 · 共 ' + totalEpisodes + ' 集 · ' + sizeText(library?.total_size) + (missingCount ? ' · ' + missingCount + ' 集缺失' : '')}
         actions={<>
-          <button type="button" className="btn btn-secondary btn-sm" onClick={() => void loadLibrary()}><RefreshCw size={15} /> 重新扫描</button>
-          <button type="button" className="btn btn-secondary btn-sm" onClick={() => void openOrganize()}><Wand2 size={15} /> 自动整理</button>
-          <button type="button" className="btn btn-secondary btn-sm" onClick={() => void openDedup()}><Scissors size={15} /> 去重</button>
-          <button type="button" className="btn btn-secondary btn-sm" onClick={() => void cleanMissing()}><Eraser size={15} /> 清理缺失</button>
+          <GButton type="button" className="btn btn-secondary btn-sm" onClick={() => void loadLibrary()}><RefreshCw size={15} /> 重新扫描</GButton>
+          <GButton type="button" className="btn btn-secondary btn-sm" onClick={() => void openOrganize()}><Wand2 size={15} /> 自动整理</GButton>
+          <GButton type="button" className="btn btn-secondary btn-sm" onClick={() => void openDedup()}><Scissors size={15} /> 去重</GButton>
+          <GButton type="button" className="btn btn-secondary btn-sm" onClick={() => void cleanMissing()}><Eraser size={15} /> 清理缺失</GButton>
         </>} />
 
       <div className="mo-filter-row mo-library-tabs" role="group" aria-label="媒体类型">
         {MEDIA_FILTERS.map(([value, label]) => (
-          <button key={value} type="button" className={cn('mo-filter-pill', mediaFilter === value && 'is-active')} onClick={() => setMediaFilter(value)}>
+          <GButton key={value} type="button" className={cn('mo-filter-pill', mediaFilter === value && 'is-active')} onClick={() => setMediaFilter(value)}>
             {label}<span className="mo-filter-count">{typeCounts[value] ?? 0}</span>
-          </button>
+          </GButton>
         ))}
       </div>
 
       {allItems.length === 0 && (
-        <div className="panel mo-empty-block"><Film size={28} /><strong>媒体库还没有内容</strong><span>在检索页下载番剧，或把电影/电视剧放进对应目录后点「重新扫描」。</span></div>
+        <GlassPanel className="panel mo-empty-block"><Film size={28} /><strong>媒体库还没有内容</strong><span>在检索页下载番剧，或把电影/电视剧放进对应目录后点「重新扫描」。</span></GlassPanel>
       )}
       {allItems.length > 0 && items.length === 0 && (
-        <div className="panel mo-empty-block"><Film size={28} /><strong>「{MEDIA_FILTERS.find((f) => f[0] === mediaFilter)?.[1]}」分类还没有内容</strong><span>可以在「设置 → 媒体目录」中选择对应目录。</span></div>
+        <GlassPanel className="panel mo-empty-block"><Film size={28} /><strong>「{MEDIA_FILTERS.find((f) => f[0] === mediaFilter)?.[1]}」分类还没有内容</strong><span>可以在「设置 → 媒体目录」中选择对应目录。</span></GlassPanel>
       )}
 
       <div className="mo-library-list">
@@ -187,18 +188,18 @@ export function LibraryPage() {
           const open = expanded.has(libKey(item));
           const missing = item.episodes.filter((e) => e.exists === false).length;
           return (
-            <article key={libKey(item)} className="panel mo-lib-card">
+            <GlassPanel key={libKey(item)} className="panel mo-lib-card">
               <div className="mo-lib-head">
-                <button type="button" className="mo-lib-toggle" onClick={() => toggleExpand(libKey(item))} aria-expanded={open}>
+                <GButton type="button" className="mo-lib-toggle" onClick={() => toggleExpand(libKey(item))} aria-expanded={open}>
                   {open ? <ChevronDown size={18} /> : <ChevronRight size={18} />}
                   <span className="mo-lib-title">{item.anime_name}</span>
-                </button>
+                </GButton>
                 <span className="mo-lib-meta"><span className="badge badge-info">{item.media_type_label || '番剧'}</span><span className="badge badge-neutral">{item.episode_count} 集</span><span className="badge badge-outline">{sizeText(item.size)}</span>{item.source && <span className="badge badge-accent">{item.source}</span>}{missing > 0 && <span className="badge badge-danger">{missing} 集缺失</span>}</span>
                 <span className="grow" />
                 <div className="mo-lib-ops">
-                  <button type="button" className="btn btn-secondary btn-sm" disabled={busy === 'sub:' + item.anime_name} onClick={() => void subtitlesFor(item.anime_name, item.episodes.map((e) => e.episode_name))}><ListVideo size={14} /> {busy === 'sub:' + item.anime_name ? '匹配字幕中…' : '自动字幕'}</button>
-                  <button type="button" className="btn btn-secondary btn-sm" disabled={busy === 'dm:' + item.anime_name} onClick={() => void danmakuFor(item.anime_name)}><MessageSquareText size={14} /> {busy === 'dm:' + item.anime_name ? '抓弹幕中…' : '下载弹幕'}</button>
-                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => setDeletingAnime(item)}><Trash2 size={14} /> 删除</button>
+                  <GButton type="button" className="btn btn-secondary btn-sm" disabled={busy === 'sub:' + item.anime_name} onClick={() => void subtitlesFor(item.anime_name, item.episodes.map((e) => e.episode_name))}><ListVideo size={14} /> {busy === 'sub:' + item.anime_name ? '匹配字幕中…' : '自动字幕'}</GButton>
+                  <GButton type="button" className="btn btn-secondary btn-sm" disabled={busy === 'dm:' + item.anime_name} onClick={() => void danmakuFor(item.anime_name)}><MessageSquareText size={14} /> {busy === 'dm:' + item.anime_name ? '抓弹幕中…' : '下载弹幕'}</GButton>
+                  <GButton type="button" className="btn btn-secondary btn-sm" onClick={() => setDeletingAnime(item)}><Trash2 size={14} /> 删除</GButton>
                 </div>
               </div>
               {open && (
@@ -212,26 +213,26 @@ export function LibraryPage() {
                         {(ep.danmaku?.length || 0) > 0 && <span className="badge badge-good">弹幕 {ep.danmaku?.length}</span>}
                       </span>
                       <span className="mo-lib-ep-ops">
-                        <button type="button" className="btn btn-primary btn-sm" onClick={() => playFrom(item, i)}><Play size={13} /> 播放</button>
-                        <button type="button" className="btn btn-secondary btn-sm" disabled={busy === 'sub:' + item.anime_name} onClick={() => void subtitlesFor(item.anime_name, [ep.episode_name])}>字幕</button>
-                        <button type="button" className="btn btn-secondary btn-sm" disabled={busy === 'dmep:' + ep.path} onClick={() => void danmakuEpisode(item, ep)}><MessageSquareText size={13} /> 弹幕</button>
-                        <button type="button" className="icon-btn is-danger" onClick={() => void removeEpisode(item, ep)} aria-label={'删除 ' + ep.episode_name}><Trash2 size={15} /></button>
+                        <GButton type="button" className="btn btn-primary btn-sm" onClick={() => playFrom(item, i)}><Play size={13} /> 播放</GButton>
+                        <GButton type="button" className="btn btn-secondary btn-sm" disabled={busy === 'sub:' + item.anime_name} onClick={() => void subtitlesFor(item.anime_name, [ep.episode_name])}>字幕</GButton>
+                        <GButton type="button" className="btn btn-secondary btn-sm" disabled={busy === 'dmep:' + ep.path} onClick={() => void danmakuEpisode(item, ep)}><MessageSquareText size={13} /> 弹幕</GButton>
+                        <GButton type="button" className="icon-btn is-danger" onClick={() => void removeEpisode(item, ep)} aria-label={'删除 ' + ep.episode_name}><Trash2 size={15} /></GButton>
                       </span>
                     </div>
                   ))}
                 </div>
               )}
-            </article>
+            </GlassPanel>
           );
         })}
       </div>
 
       <Modal open={organizeOpen} onClose={() => setOrganizeOpen(false)} size="xl" title="自动整理（只移动和改名，不删除文件）"
              footer={<>
-               <button type="button" className="btn btn-secondary btn-sm" onClick={() => setOrganizeOpen(false)}>取消</button>
-               <button type="button" className="btn btn-primary btn-sm" disabled={!organizePlan?.stats?.move || busy === 'organize-apply'} onClick={() => void applyOrganize()}>
+               <GButton type="button" className="btn btn-secondary btn-sm" onClick={() => setOrganizeOpen(false)}>取消</GButton>
+               <GButton type="button" className="btn btn-primary btn-sm" disabled={!organizePlan?.stats?.move || busy === 'organize-apply'} onClick={() => void applyOrganize()}>
                  执行整理（{organizePlan?.stats?.move ?? 0} 个）
-               </button>
+               </GButton>
              </>}>
         {organizeLoading && <div className="mo-empty-line"><RefreshCw className="spin" size={16} /> 正在扫描下载目录…</div>}
         {organizePlan && (
@@ -252,10 +253,10 @@ export function LibraryPage() {
 
       <Modal open={dedupOpen} onClose={() => setDedupOpen(false)} size="xl" title="重复剧集去重"
              footer={<>
-               <button type="button" className="btn btn-secondary btn-sm" onClick={() => setDedupOpen(false)}>取消</button>
-               <button type="button" className="btn btn-danger btn-sm" disabled={!dedupPlan?.stats?.groups || busy === 'dedup-apply'} onClick={() => void applyDedup()}>
+               <GButton type="button" className="btn btn-secondary btn-sm" onClick={() => setDedupOpen(false)}>取消</GButton>
+               <GButton type="button" className="btn btn-danger btn-sm" disabled={!dedupPlan?.stats?.groups || busy === 'dedup-apply'} onClick={() => void applyDedup()}>
                  删除 {dedupPlan?.stats?.duplicates ?? 0} 个重复文件
-               </button>
+               </GButton>
              </>}>
         {dedupLoading && <div className="mo-empty-line"><RefreshCw className="spin" size={16} /> 正在扫描重复…</div>}
         {dedupPlan && (
@@ -274,13 +275,13 @@ export function LibraryPage() {
 
       <Modal open={!!deletingAnime} onClose={() => setDeletingAnime(null)} size="sm" title={'删除番剧「' + (deletingAnime?.anime_name || '') + '」'}
              footer={<>
-               <button type="button" className="btn btn-secondary btn-sm" onClick={() => setDeletingAnime(null)}>取消</button>
-               <button type="button" className={cn('btn btn-sm', deleteAnimeFile ? 'btn-danger' : 'btn-primary')} disabled={busy === 'delanime'} onClick={() => void doDeleteAnime()}>
+               <GButton type="button" className="btn btn-secondary btn-sm" onClick={() => setDeletingAnime(null)}>取消</GButton>
+               <GButton type="button" className={cn('btn btn-sm', deleteAnimeFile ? 'btn-danger' : 'btn-primary')} disabled={busy === 'delanime'} onClick={() => void doDeleteAnime()}>
                  {deleteAnimeFile ? '删除记录并删除文件' : '仅删除记录（保留文件）'}
-               </button>
+               </GButton>
              </>}>
         <p className="text-dim">本地 {deletingAnime?.episode_count ?? 0} 个文件 · {sizeText(deletingAnime?.size)}</p>
-        <label className="mo-check-chip"><input type="checkbox" checked={deleteAnimeFile} onChange={(e) => setDeleteAnimeFile(e.target.checked)} /><span>同时删除磁盘上的文件（不可恢复）</span></label>
+        <label className="mo-check-chip"><GInput type="checkbox" checked={deleteAnimeFile} onChange={(e) => setDeleteAnimeFile(e.target.checked)} /><span>同时删除磁盘上的文件（不可恢复）</span></label>
       </Modal>
     </>
   );

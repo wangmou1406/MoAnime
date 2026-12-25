@@ -1,3 +1,4 @@
+import { GButton, GInput, GlassPanel } from '../../components/glisse';
 import { useEffect, useMemo, useState } from 'react';
 import { DownloadCloud, Eraser, Pause, Play, RefreshCw, RotateCcw, Trash2, X } from 'lucide-react';
 import { PageHeader } from '../../components/PageHeader';
@@ -116,36 +117,36 @@ export function TasksPage() {
     <>
       <PageHeader kicker="工作区" title="下载任务" description="下载队列实时进度；支持暂停、继续、取消、重试与批量清理"
         actions={<>
-          <button type="button" className="btn btn-secondary btn-sm" onClick={() => void refreshTasks()}><RefreshCw size={15} /> 刷新</button>
+          <GButton type="button" className="btn btn-secondary btn-sm" onClick={() => void refreshTasks()}><RefreshCw size={15} /> 刷新</GButton>
         </>} />
 
       <section className="metric-grid mo-task-stats" aria-label="任务统计">
-        <article className="panel metric-card"><div className="metric-head"><span>下载中</span><span className="metric-glyph"><DownloadCloud size={16} /></span></div><div className="metric-value">{taskStats.running || 0}</div><div className="metric-foot"><span className="metric-meta">速度 {speedText(taskStats.speed)}</span></div></article>
-        <article className="panel metric-card"><div className="metric-head"><span>排队 / 暂停</span><span className="metric-glyph"><Pause size={16} /></span></div><div className="metric-value">{taskStats.queued || 0} <span className="metric-denom">/ {taskStats.paused || 0}</span></div><div className="metric-foot"><span className="metric-meta">等待调度或已暂停</span></div></article>
-        <article className="panel metric-card"><div className="metric-head"><span>已完成</span><span className="metric-glyph"><Play size={16} /></span></div><div className="metric-value">{taskStats.completed || 0}</div><div className="metric-foot"><span className="metric-meta">总计 {taskStats.total || 0} 条记录</span></div></article>
-        <article className="panel metric-card"><div className="metric-head"><span>失败 / 取消</span><span className="metric-glyph"><X size={16} /></span></div><div className="metric-value">{taskStats.failed || 0} <span className="metric-denom">/ {taskStats.canceled || 0}</span></div><div className="metric-foot"><span className="metric-meta">可手动重试</span></div></article>
+        <GlassPanel className="panel metric-card"><div className="metric-head"><span>下载中</span><span className="metric-glyph"><DownloadCloud size={16} /></span></div><div className="metric-value">{taskStats.running || 0}</div><div className="metric-foot"><span className="metric-meta">速度 {speedText(taskStats.speed)}</span></div></GlassPanel>
+        <GlassPanel className="panel metric-card"><div className="metric-head"><span>排队 / 暂停</span><span className="metric-glyph"><Pause size={16} /></span></div><div className="metric-value">{taskStats.queued || 0} <span className="metric-denom">/ {taskStats.paused || 0}</span></div><div className="metric-foot"><span className="metric-meta">等待调度或已暂停</span></div></GlassPanel>
+        <GlassPanel className="panel metric-card"><div className="metric-head"><span>已完成</span><span className="metric-glyph"><Play size={16} /></span></div><div className="metric-value">{taskStats.completed || 0}</div><div className="metric-foot"><span className="metric-meta">总计 {taskStats.total || 0} 条记录</span></div></GlassPanel>
+        <GlassPanel className="panel metric-card"><div className="metric-head"><span>失败 / 取消</span><span className="metric-glyph"><X size={16} /></span></div><div className="metric-value">{taskStats.failed || 0} <span className="metric-denom">/ {taskStats.canceled || 0}</span></div><div className="metric-foot"><span className="metric-meta">可手动重试</span></div></GlassPanel>
       </section>
 
-      <section className="panel mo-tasks-panel">
+      <GlassPanel className="panel mo-tasks-panel">
         <div className="mo-task-toolbar">
           <div className="mo-filter-row" role="group" aria-label="状态筛选">
             {FILTERS.map((f) => (
-              <button key={f.value} type="button" className={cn('mo-filter-pill', filter === f.value && 'is-active')} onClick={() => { setFilter(f.value); setLimit(80); }}>
+              <GButton key={f.value} type="button" className={cn('mo-filter-pill', filter === f.value && 'is-active')} onClick={() => { setFilter(f.value); setLimit(80); }}>
                 {f.label}<span className="mo-filter-count">{(counts as any)[f.value]}</span>
-              </button>
+              </GButton>
             ))}
           </div>
-          <div className="search-box"><input className="input" type="search" placeholder="搜索番剧 / 剧集 / 源…" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="搜索任务" /></div>
+          <div className="search-box"><GInput className="input" type="search" placeholder="搜索番剧 / 剧集 / 源…" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="搜索任务" /></div>
         </div>
 
         <div className="mo-task-bulk">
-          <button type="button" className="btn btn-secondary btn-sm" disabled={busy === 'bulk:pause_all'} onClick={() => void bulk('pause_all', '已暂停全部进行中的任务')}><Pause size={14} /> 全部暂停</button>
-          <button type="button" className="btn btn-secondary btn-sm" disabled={busy === 'bulk:resume_all'} onClick={() => void bulk('resume_all', '已继续全部暂停的任务')}><Play size={14} /> 全部继续</button>
-          <button type="button" className="btn btn-secondary btn-sm" onClick={() => void retryAll()}><RotateCcw size={14} /> 重试失败 / 取消</button>
-          <button type="button" className="btn btn-secondary btn-sm" onClick={() => void clearCompleted()}><Eraser size={14} /> 清理已完成记录</button>
-          <button type="button" className="btn btn-secondary btn-sm" onClick={() => void clearFailed()}>清理失败记录</button>
-          <button type="button" className="btn btn-secondary btn-sm" onClick={() => void bulk('clean_empty_dirs', '已清理空目录')}>清理空目录</button>
-          <button type="button" className="btn btn-danger btn-sm" disabled={!tasks.length} onClick={() => void clearAll()}><Trash2 size={14} /> 清空全部</button>
+          <GButton type="button" className="btn btn-secondary btn-sm" disabled={busy === 'bulk:pause_all'} onClick={() => void bulk('pause_all', '已暂停全部进行中的任务')}><Pause size={14} /> 全部暂停</GButton>
+          <GButton type="button" className="btn btn-secondary btn-sm" disabled={busy === 'bulk:resume_all'} onClick={() => void bulk('resume_all', '已继续全部暂停的任务')}><Play size={14} /> 全部继续</GButton>
+          <GButton type="button" className="btn btn-secondary btn-sm" onClick={() => void retryAll()}><RotateCcw size={14} /> 重试失败 / 取消</GButton>
+          <GButton type="button" className="btn btn-secondary btn-sm" onClick={() => void clearCompleted()}><Eraser size={14} /> 清理已完成记录</GButton>
+          <GButton type="button" className="btn btn-secondary btn-sm" onClick={() => void clearFailed()}>清理失败记录</GButton>
+          <GButton type="button" className="btn btn-secondary btn-sm" onClick={() => void bulk('clean_empty_dirs', '已清理空目录')}>清理空目录</GButton>
+          <GButton type="button" className="btn btn-danger btn-sm" disabled={!tasks.length} onClick={() => void clearAll()}><Trash2 size={14} /> 清空全部</GButton>
         </div>
 
         <div className="mo-task-list">
@@ -175,30 +176,30 @@ export function TasksPage() {
                   {task.error && <span className="mo-task-error">{task.error}</span>}
                 </div>
                 <div className="mo-task-ops">
-                  {task.status === 'running' && <button type="button" className="btn btn-secondary btn-sm" disabled={busy === task.id + 'pause'} onClick={() => void act(task, 'pause')}><Pause size={13} /> 暂停</button>}
-                  {task.status === 'paused' && <button type="button" className="btn btn-secondary btn-sm" disabled={busy === task.id + 'resume'} onClick={() => void act(task, 'resume')}><Play size={13} /> 继续</button>}
-                  {task.status === 'queued' && <button type="button" className="btn btn-secondary btn-sm" onClick={() => void act(task, 'cancel')}><X size={13} /> 取消</button>}
-                  {(task.status === 'running' || task.status === 'paused') && <button type="button" className="btn btn-secondary btn-sm" onClick={() => void act(task, 'cancel')}><X size={13} /> 取消</button>}
-                  {['failed', 'canceled'].includes(task.status) && <button type="button" className="btn btn-primary btn-sm" disabled={busy === task.id + 'retry'} onClick={() => void act(task, 'retry')}><RotateCcw size={13} /> 重试</button>}
-                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => askDelete(task)}><Trash2 size={13} /> 删除</button>
+                  {task.status === 'running' && <GButton type="button" className="btn btn-secondary btn-sm" disabled={busy === task.id + 'pause'} onClick={() => void act(task, 'pause')}><Pause size={13} /> 暂停</GButton>}
+                  {task.status === 'paused' && <GButton type="button" className="btn btn-secondary btn-sm" disabled={busy === task.id + 'resume'} onClick={() => void act(task, 'resume')}><Play size={13} /> 继续</GButton>}
+                  {task.status === 'queued' && <GButton type="button" className="btn btn-secondary btn-sm" onClick={() => void act(task, 'cancel')}><X size={13} /> 取消</GButton>}
+                  {(task.status === 'running' || task.status === 'paused') && <GButton type="button" className="btn btn-secondary btn-sm" onClick={() => void act(task, 'cancel')}><X size={13} /> 取消</GButton>}
+                  {['failed', 'canceled'].includes(task.status) && <GButton type="button" className="btn btn-primary btn-sm" disabled={busy === task.id + 'retry'} onClick={() => void act(task, 'retry')}><RotateCcw size={13} /> 重试</GButton>}
+                  <GButton type="button" className="btn btn-secondary btn-sm" onClick={() => askDelete(task)}><Trash2 size={13} /> 删除</GButton>
                 </div>
               </article>
             );
           })}
           {filtered.length > shown.length && (
-            <button type="button" className="btn btn-secondary btn-sm mo-load-more" onClick={() => setLimit((n) => n + 80)}>再显示 80 条（剩余 {filtered.length - shown.length}）</button>
+            <GButton type="button" className="btn btn-secondary btn-sm mo-load-more" onClick={() => setLimit((n) => n + 80)}>再显示 80 条（剩余 {filtered.length - shown.length}）</GButton>
           )}
         </div>
-      </section>
+      </GlassPanel>
 
       <Modal open={!!deleting} onClose={() => setDeleting(null)} size="sm" title="删除任务" description={deleting ? (deleting.anime_name || '') + ' · ' + (deleting.episode_name || '') : undefined}
              footer={<>
-               <button type="button" className="btn btn-secondary btn-sm" onClick={() => setDeleting(null)}>取消</button>
-               <button type="button" className={cn('btn btn-sm', deleteFile ? 'btn-danger' : 'btn-primary')} disabled={busy === (deleting?.id || '') + 'delete'} onClick={() => void doDelete()}>
+               <GButton type="button" className="btn btn-secondary btn-sm" onClick={() => setDeleting(null)}>取消</GButton>
+               <GButton type="button" className={cn('btn btn-sm', deleteFile ? 'btn-danger' : 'btn-primary')} disabled={busy === (deleting?.id || '') + 'delete'} onClick={() => void doDelete()}>
                  {deleteFile ? '删除记录并删除文件' : '仅删除任务记录'}
-               </button>
+               </GButton>
              </>}>
-        <label className="mo-check-chip"><input type="checkbox" checked={deleteFile} onChange={(e) => setDeleteFile(e.target.checked)} /><span>同时删除已下载的文件（不可恢复）</span></label>
+        <label className="mo-check-chip"><GInput type="checkbox" checked={deleteFile} onChange={(e) => setDeleteFile(e.target.checked)} /><span>同时删除已下载的文件（不可恢复）</span></label>
         <p className="text-dim">不勾选时只删除任务记录，已下载的文件会保留在下载目录中。</p>
       </Modal>
     </>

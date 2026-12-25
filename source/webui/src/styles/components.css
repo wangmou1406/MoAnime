@@ -1,3 +1,4 @@
+@layer legacy {
 /* ── Surfaces ───────────────────────────────────────────────────────── */
 .panel {
   position: relative; min-width: 0; padding: var(--panel-pad);
@@ -281,3 +282,5 @@ html[data-theme="mica"] .toast { border-radius: 6px; }
 
 /* ── Popover & float UI shared ─────────────────────────────────────── */
 .float-card { background: var(--popover-bg); border: 1px solid var(--line); border-radius: var(--radius-popover); box-shadow: 0 26px 65px -22px rgba(2, 25, 51, .5), 0 3px 10px rgba(2, 25, 51, .12); -webkit-backdrop-filter: blur(28px) saturate(1.4); backdrop-filter: blur(28px) saturate(1.4); }
+
+}

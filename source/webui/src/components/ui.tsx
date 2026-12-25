@@ -1,3 +1,4 @@
+import { GButton, GlassPanel, LGSegmentedControl, LGSwitch, LGProgress } from './glisse';
 import type { ButtonHTMLAttributes, CSSProperties, HTMLAttributes, ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { Check, CircleAlert, Info, LoaderCircle, TriangleAlert, X } from 'lucide-react';
@@ -20,16 +21,20 @@ export function Button({
   children, disabled, type = 'button', ...rest
 }: ButtonProps) {
   return (
-    <button
+    <GButton
       type={type}
-      className={cn('btn', 'btn-' + variant, 'btn-' + size, block && 'btn-block', loading && 'is-loading', className)}
+      variant={variant}
+      size={size}
+      icon={icon}
+      loading={loading}
+      block={block}
+      className={className}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
       {...rest}
     >
-      {loading ? <LoaderCircle className="spin" size={16} aria-hidden="true" /> : icon}
       {children != null && <span className="btn-label">{children}</span>}
-    </button>
+    </GButton>
   );
 }
 
@@ -45,15 +50,16 @@ export function IconButton({
   label, icon, variant = 'plain', size = 'md', tone = 'default', className, type = 'button', ...rest
 }: IconButtonProps) {
   return (
-    <button
+    <GButton
       type={type}
-      className={cn('icon-btn', 'icon-btn-' + variant, 'icon-btn-' + size, tone === 'danger' && 'is-danger', className)}
+      icon={icon}
+      size={size === 'sm' ? 'sm' : 'md'}
+      destructive={tone === 'danger'}
+      className={className}
       aria-label={label}
       title={label}
       {...rest}
-    >
-      {icon}
-    </button>
+    />
   );
 }
 
@@ -101,22 +107,25 @@ interface SegmentedProps<T extends string> {
 }
 
 export function Segmented<T extends string>({ value, onChange, options, ariaLabel, className, size = 'md' }: SegmentedProps<T>) {
+  const items = options.map((option) => ({
+    value: option.value,
+    label: (
+      <span className="lg-seg-label">
+        {option.icon}
+        <span>{option.label}</span>
+        {option.count !== undefined && <span className="segmented-count">{option.count}</span>}
+      </span>
+    ),
+  }));
   return (
-    <div className={cn('segmented', 'segmented-' + size, className)} role="group" aria-label={ariaLabel}>
-      {options.map((option) => (
-        <button
-          key={option.value}
-          type="button"
-          className={cn('segmented-item', option.value === value && 'is-active')}
-          aria-pressed={option.value === value}
-          onClick={() => onChange(option.value)}
-        >
-          {option.icon}
-          <span>{option.label}</span>
-          {option.count !== undefined && <span className="segmented-count">{option.count}</span>}
-        </button>
-      ))}
-    </div>
+    <LGSegmentedControl
+      items={items}
+      value={value}
+      onValueChange={(v) => onChange(v as T)}
+      size={size}
+      aria-label={ariaLabel}
+      className={className}
+    />
   );
 }
 
@@ -130,18 +139,13 @@ interface SwitchProps {
 
 export function Switch({ checked, onChange, label, disabled = false, id }: SwitchProps) {
   return (
-    <button
+    <LGSwitch
       id={id}
-      type="button"
-      role="switch"
-      aria-checked={checked}
+      checked={checked}
+      onCheckedChange={onChange}
       aria-label={label}
-      className={cn('switch', checked && 'is-on')}
       disabled={disabled}
-      onClick={() => onChange(!checked)}
-    >
-      <span className="switch-thumb" aria-hidden="true" />
-    </button>
+    />
   );
 }
 
@@ -154,27 +158,17 @@ interface MeterProps {
   valueLabel?: string;
 }
 
-export function Meter({ value, label, tone = 'accent', size = 'sm', showValue = false, valueLabel }: MeterProps) {
+export function Meter({ value, label, showValue = false, valueLabel }: MeterProps) {
   const safeValue = Math.max(0, Math.min(100, Math.round(value)));
   return (
-    <div className={cn('meter-wrap', 'meter-' + tone, 'meter-' + size)}>
+    <div className="meter-wrap">
       {showValue && (
         <div className="meter-head">
           <span>{label}</span>
           <span className="meter-value">{valueLabel ?? safeValue + '%'}</span>
         </div>
       )}
-      <div
-        className="meter"
-        role="progressbar"
-        aria-label={label}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={safeValue}
-        aria-valuetext={valueLabel ?? safeValue + '%'}
-      >
-        <span className="meter-fill" style={{ '--meter-pct': safeValue / 100 } as CSSProperties} />
-      </div>
+      <LGProgress value={safeValue} max={100} aria-label={label} />
     </div>
   );
 }
@@ -270,7 +264,7 @@ export function Skeleton({ className, style }: { className?: string; style?: CSS
 }
 
 export function Panel({ className, children, ...rest }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn('panel', className)} {...rest}>{children}</div>;
+  return <GlassPanel className={cn('panel', className)} {...rest}>{children}</GlassPanel>;
 }
 
 interface ToastViewportProps {
@@ -297,9 +291,9 @@ export function ToastViewport({ toasts, onDismiss }: ToastViewportProps) {
               <strong>{toast.title}</strong>
               {toast.description && <p>{toast.description}</p>}
             </div>
-            <button type="button" className="toast-close" onClick={() => onDismiss(toast.id)} aria-label="关闭通知">
+            <GButton type="button" className="toast-close" onClick={() => onDismiss(toast.id)} aria-label="关闭通知">
               <X size={15} />
-            </button>
+            </GButton>
           </div>
         );
       })}

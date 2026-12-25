@@ -1,3 +1,4 @@
+import { GButton, GInput, GlassPanel } from '../../components/glisse';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDownToLine, Download, Pause, Play, Trash2, SearchX } from 'lucide-react';
 import { PageHeader } from '../../components/PageHeader';
@@ -48,25 +49,25 @@ export function LogsPage() {
     <>
       <PageHeader kicker="运行与观测" title="系统日志" description="实时接收后端日志；可按级别筛选、搜索、导出与清理"
         actions={<>
-          <button type="button" className="btn btn-secondary btn-sm" onClick={() => void loadLogs()}><ArrowDownToLine size={15} /> 刷新</button>
-          <button type="button" className="btn btn-secondary btn-sm" onClick={exportLogs}><Download size={15} /> 导出</button>
-          <button type="button" className="btn btn-danger btn-sm" onClick={clear}><Trash2 size={15} /> 清空</button>
+          <GButton type="button" className="btn btn-secondary btn-sm" onClick={() => void loadLogs()}><ArrowDownToLine size={15} /> 刷新</GButton>
+          <GButton type="button" className="btn btn-secondary btn-sm" onClick={exportLogs}><Download size={15} /> 导出</GButton>
+          <GButton type="button" className="btn btn-danger btn-sm" onClick={clear}><Trash2 size={15} /> 清空</GButton>
         </>} />
 
-      <section className="panel logs-panel mo-logs-panel">
+      <GlassPanel className="panel logs-panel mo-logs-panel">
         <div className="log-toolbar">
           <div className="log-level-filter" role="group" aria-label="日志级别">
             {LEVELS.map((lv) => (
-              <button key={lv} type="button" className={cn('mo-filter-pill', level === lv && 'is-active')} onClick={() => setLevel(lv)}>
+              <GButton key={lv} type="button" className={cn('mo-filter-pill', level === lv && 'is-active')} onClick={() => setLevel(lv)}>
                 {lv === 'ALL' ? '全部' : lv}
-              </button>
+              </GButton>
             ))}
           </div>
           <div className="log-toolbar-secondary">
             <div className="search-box log-search">
-              <input className="input" type="search" aria-label="搜索日志" placeholder="搜索消息或服务…" value={search} onChange={(e) => setSearch(e.target.value)} />
+              <GInput className="input" type="search" aria-label="搜索日志" placeholder="搜索消息或服务…" value={search} onChange={(e) => setSearch(e.target.value)} />
             </div>
-            <button type="button" className="btn btn-secondary btn-sm" onClick={() => setLive((v) => !v)}>{live ? <Pause size={14} /> : <Play size={14} />} {live ? '暂停跟随' : '继续实时'}</button>
+            <GButton type="button" className="btn btn-secondary btn-sm" onClick={() => setLive((v) => !v)}>{live ? <Pause size={14} /> : <Play size={14} />} {live ? '暂停跟随' : '继续实时'}</GButton>
           </div>
         </div>
 
@@ -88,7 +89,7 @@ export function LogsPage() {
           ))}
         </div>
         <div className="log-foot"><span className="mono">format: time · level · logger · message</span><span>共 {logs.length} 条，保留最近 {logs.length} 条</span></div>
-      </section>
+      </GlassPanel>
     </>
   );
 }

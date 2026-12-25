@@ -1,3 +1,4 @@
+import { GButton, GInput, GSelect, GlassPanel, LGSwitch } from '../../components/glisse';
 import { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle, Check, DownloadCloud, FolderOpen, FolderPlus, FolderX, Globe2, HardDrive, Palette, Play, RefreshCw, RotateCcw, Save,
@@ -140,26 +141,26 @@ export function SettingsPage(props: SetProps) {
     if (field.type === 'switch') {
       return (
         <div key={field.key} className={'mo-set-field mo-switch-field'} style={{ gridColumn: 'span ' + span }}>
-          <label className="mo-switch"><input id={id} type="checkbox" checked={!!value} onChange={(e) => setField(field.key, e.target.checked)} aria-label={field.label} /><span aria-hidden="true" /></label>
+          <LGSwitch id={id} checked={!!value} onCheckedChange={(checked) => setField(field.key, checked)} aria-label={field.label} />
           <span className="mo-set-switch-label">{field.label}</span>
           {hint}
         </div>
       );
     }
     if (field.type === 'scheme') {
-      control = <select id={id} className="select" value={String(value ?? '')} onChange={(e) => setField(field.key, e.target.value)}>{Object.entries(schemes).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>;
+      control = <GSelect id={id} className="select" value={String(value ?? '')} onChange={(e: any) => setField(field.key, e.target.value)}>{Object.entries(schemes).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</GSelect>;
     } else if (field.type === 'theme') {
-      control = <select id={id} className="select" value={value === 'dark' ? 'dark' : 'light'} onChange={(e) => setField(field.key, e.target.value)}><option value="light">亮色（默认）</option><option value="dark">暗色</option></select>;
+      control = <GSelect id={id} className="select" value={value === 'dark' ? 'dark' : 'light'} onChange={(e: any) => setField(field.key, e.target.value)}><option value="light">亮色（默认）</option><option value="dark">暗色</option></GSelect>;
     } else if (field.type === 'color') {
       const text = String(value ?? '');
       const hex = /^#[0-9a-f]{6}$/i.test(text) ? text : '#2563eb';
       control = (
         <div className="mo-color-control">
-          <input type="color" value={hex} onChange={(e) => setField(field.key, e.target.value)} aria-label={field.label + ' 取色'} />
-          <input className="input" value={text} placeholder="留空跟随主题（#2563eb）" onChange={(e) => setField(field.key, e.target.value)} />
+          <GInput type="color" value={hex} onChange={(e: any) => setField(field.key, e.target.value)} aria-label={field.label + ' 取色'} />
+          <GInput className="input" value={text} placeholder="留空跟随主题（#2563eb）" onChange={(e: any) => setField(field.key, e.target.value)} />
           <div className="mo-color-swatches">
-            {(field.options || []).map((c: string) => <button key={c} type="button" className="mo-swatch" style={{ background: c }} onClick={() => setField(field.key, c)} title={c} aria-label={'用 ' + c} />)}
-            <button type="button" className="mo-swatch none" onClick={() => setField(field.key, '')} title="清除，跟随主题" aria-label="清除">✕</button>
+            {(field.options || []).map((c: string) => <GButton key={c} type="button" className="mo-swatch" style={{ background: c }} onClick={() => setField(field.key, c)} title={c} aria-label={'用 ' + c} />)}
+            <GButton type="button" className="mo-swatch none" onClick={() => setField(field.key, '')} title="清除，跟随主题" aria-label="清除">✕</GButton>
           </div>
         </div>
       );
@@ -167,7 +168,7 @@ export function SettingsPage(props: SetProps) {
       const num = Number(value ?? field.min ?? 0);
       control = (
         <div className="mo-range-control">
-          <input type="range" id={id} min={field.min ?? 0} max={field.max ?? 100} step={field.step ?? 1} value={Number.isFinite(num) ? num : 0} onChange={(e) => setField(field.key, Number(e.target.value))} />
+          <GInput type="range" id={id} min={field.min ?? 0} max={field.max ?? 100} step={field.step ?? 1} value={Number.isFinite(num) ? num : 0} onChange={(e: any) => setField(field.key, Number(e.target.value))} />
           <span className="mono">{Number.isFinite(num) ? num : 0}{field.unit || ''}</span>
         </div>
       );
@@ -178,24 +179,24 @@ export function SettingsPage(props: SetProps) {
       else if (field.type === 'motion') opts = [['steady', '稳健（默认）'], ['apple', '苹果（弹簧回弹）']];
       else if (field.type === 'glass') opts = [['off', '关闭（纯色面板）'], ['soft', '标准（磨砂玻璃）'], ['strong', '强化（更透、模糊更重）'], ['liquid', '折射（边缘真实弯曲背景）']];
       else if (field.type === 'logLevel') opts = ['DEBUG', 'INFO', 'WARNING', 'ERROR'].map((x) => [x, x]);
-      control = <select id={id} className="select" value={String(value ?? '')} onChange={(e) => setField(field.key, e.target.value)}>{opts.map(([k, label]) => <option key={k} value={k}>{label}</option>)}</select>;
+      control = <GSelect id={id} className="select" value={String(value ?? '')} onChange={(e: any) => setField(field.key, e.target.value)}>{opts.map(([k, label]) => <option key={k} value={k}>{label}</option>)}</GSelect>;
     } else if (field.type === 'number') {
-      control = <input id={id} className="input" type="number" min={field.min} max={field.max} value={value ?? ''} onChange={(e) => setField(field.key, e.target.value === '' ? '' : Number(e.target.value))} />;
+      control = <GInput id={id} className="input" type="number" min={field.min} max={field.max} value={value ?? ''} onChange={(e: any) => setField(field.key, e.target.value === '' ? '' : Number(e.target.value))} />;
     } else if (field.type === 'palette') {
-      control = <input id={id} className="input" value={String(value ?? '')} placeholder="配色方案名称（留空默认）" onChange={(e) => setField(field.key, e.target.value)} />;
+      control = <GInput id={id} className="input" value={String(value ?? '')} placeholder="配色方案名称（留空默认）" onChange={(e: any) => setField(field.key, e.target.value)} />;
     } else if (field.type === 'background') {
-      control = <input id={id} className="input" value={String(value ?? '')} placeholder="http(s) 图片地址，或已上传文件名" onChange={(e) => setField(field.key, e.target.value)} />;
+      control = <GInput id={id} className="input" value={String(value ?? '')} placeholder="http(s) 图片地址，或已上传文件名" onChange={(e: any) => setField(field.key, e.target.value)} />;
     } else if (field.type === 'folder') {
       control = (
         <div className="mo-folder-control">
-          <input id={id} className="input mono" value={String(value ?? '')} placeholder={field.placeholder || ''} onChange={(e) => setField(field.key, e.target.value)} />
-          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setPicker({ key: field.key, title: '选择路径 · ' + (field.label || field.key) })}>
+          <GInput id={id} className="input mono" value={String(value ?? '')} placeholder={field.placeholder || ''} onChange={(e: any) => setField(field.key, e.target.value)} />
+          <GButton type="button" className="btn btn-secondary btn-sm" onClick={() => setPicker({ key: field.key, title: '选择路径 · ' + (field.label || field.key) })}>
             <FolderOpen size={14} /> 选择
-          </button>
+          </GButton>
         </div>
       );
     } else {
-      control = <input id={id} className="input" value={String(value ?? '')} placeholder={field.placeholder || ''} onChange={(e) => setField(field.key, e.target.value)} />;
+      control = <GInput id={id} className="input" value={String(value ?? '')} placeholder={field.placeholder || ''} onChange={(e: any) => setField(field.key, e.target.value)} />;
     }
     return (
       <div key={field.key} className="mo-set-field" style={{ gridColumn: 'span ' + span }}>
@@ -210,30 +211,30 @@ export function SettingsPage(props: SetProps) {
       <PageHeader kicker="系统" title="设置" description="下载位置、命名、并发与网络、外观个性化以及系统维护"
         actions={<>
           {dirty && <span className="badge badge-warn">有未保存修改</span>}
-          <button type="button" className="btn btn-secondary btn-sm" onClick={() => void resetAll()}><RotateCcw size={15} /> 恢复默认</button>
-          <button type="button" className="btn btn-primary btn-sm" disabled={!dirty || saving} onClick={() => void save()}><Save size={15} /> {saving ? '保存中…' : '保存设置'}</button>
+          <GButton type="button" className="btn btn-secondary btn-sm" onClick={() => void resetAll()}><RotateCcw size={15} /> 恢复默认</GButton>
+          <GButton type="button" className="btn btn-primary btn-sm" disabled={!dirty || saving} onClick={() => void save()}><Save size={15} /> {saving ? '保存中…' : '保存设置'}</GButton>
         </>} />
 
       <nav className="mo-settings-tabs" role="tablist" aria-label="设置分区">
         {([['general', '常规设置', <SlidersHorizontal size={15} key="i1" />], ['appearance', '外观与个性化', <Palette size={15} key="i2" />], ['system', '系统与维护', <Wrench size={15} key="i3" />]] as Array<[Tab, string, React.ReactNode]>).map(([value, label, icon]) => (
-          <button key={value} type="button" role="tab" aria-selected={tab === value} className={cn('mo-settings-tab', tab === value && 'is-active')} onClick={() => setTab(value)}>{icon}{label}</button>
+          <GButton key={value} type="button" role="tab" aria-selected={tab === value} className={cn('mo-settings-tab', tab === value && 'is-active')} onClick={() => setTab(value)}>{icon}{label}</GButton>
         ))}
       </nav>
 
       {tab === 'general' && (
         <div className="mo-settings-groups">
           {OTHER_GROUPS.map((group) => (
-            <section className="panel mo-settings-group" key={group.title}>
+            <GlassPanel className="panel mo-settings-group" key={group.title}>
               <div className="panel-head"><div className="panel-title">{group.title}</div></div>
               <div className="mo-settings-grid">{group.fields.map(renderField)}</div>
-            </section>
+            </GlassPanel>
           ))}
-          <section className="panel mo-settings-group mo-exclude-card">
+          <GlassPanel className="panel mo-settings-group mo-exclude-card">
             <div className="panel-head">
               <div><div className="panel-title">排除文件夹</div><div className="panel-sub">这些目录不参与媒体库/音乐扫描、整理、去重，其中的文件受删除保护</div></div>
-              <button type="button" className="btn btn-secondary btn-sm" onClick={() => setPicker({ key: '__exclude__', title: '选择要排除的文件夹' })}>
+              <GButton type="button" className="btn btn-secondary btn-sm" onClick={() => setPicker({ key: '__exclude__', title: '选择要排除的文件夹' })}>
                 <FolderPlus size={14} /> 添加排除文件夹
-              </button>
+              </GButton>
             </div>
             {excludeDirs.length === 0 ? <div className="mo-empty-line">还没有排除文件夹。</div> : (
               <div className="mo-exclude-list">
@@ -241,31 +242,31 @@ export function SettingsPage(props: SetProps) {
                   <div key={dirPath + index} className="mo-exclude-row">
                     <FolderX size={15} />
                     <code>{dirPath}</code>
-                    <button type="button" className="icon-btn is-danger" aria-label={'移除排除 ' + dirPath}
-                            onClick={() => setField('exclude_dirs', excludeDirs.filter((_, i) => i !== index))}><X size={15} /></button>
+                    <GButton type="button" className="icon-btn is-danger" aria-label={'移除排除 ' + dirPath}
+                            onClick={() => setField('exclude_dirs', excludeDirs.filter((_, i) => i !== index))}><X size={15} /></GButton>
                   </div>
                 ))}
               </div>
             )}
             <p className="mo-field-hint">添加后记得点右上角「保存设置」。</p>
-          </section>
+          </GlassPanel>
         </div>
       )}
 
       {tab === 'appearance' && (
         <>
-          <section className="panel mo-personalization">
+          <GlassPanel className="panel mo-personalization">
             <div className="panel-head"><div><div className="panel-title">清岚界面 · 主题与个性化</div><div className="panel-sub">这些外观设置保存在服务端，多设备共享并实时同步</div></div>
-              <button type="button" className="btn btn-secondary btn-sm" onClick={() => props.resetAppearance()}>恢复默认外观</button></div>
+              <GButton type="button" className="btn btn-secondary btn-sm" onClick={() => props.resetAppearance()}>恢复默认外观</GButton></div>
 
             <div className="mo-pers-section">
               <h4>主题家族</h4>
               <div className="mo-theme-options">
                 {THEME_ORDER.map((id) => (
-                  <button key={id} type="button" className={cn('mo-theme-card', props.theme === id && 'is-active')} onClick={() => props.setTheme(id)} aria-pressed={props.theme === id}>
+                  <GButton key={id} type="button" className={cn('mo-theme-card', props.theme === id && 'is-active')} onClick={() => props.setTheme(id)} aria-pressed={props.theme === id}>
                     <span className={'app-theme-swatch theme-' + id} aria-hidden="true" />
                     <strong>{THEME_INFO[id].name}</strong><small>{THEME_INFO[id].sub}</small>
-                  </button>
+                  </GButton>
                 ))}
               </div>
             </div>
@@ -273,28 +274,28 @@ export function SettingsPage(props: SetProps) {
             <div className="mo-pers-grid">
               <div className="mo-pers-section">
                 <h4>明暗模式</h4>
-                <div className="mo-pill-row">{(['light', 'dark', 'system'] as ColorMode[]).map((m) => <button key={m} type="button" className={cn('mo-filter-pill', props.mode === m && 'is-active')} onClick={() => props.setMode(m)}>{{ light: '浅色', dark: '深色', system: '跟随系统' }[m]}</button>)}</div>
+                <div className="mo-pill-row">{(['light', 'dark', 'system'] as ColorMode[]).map((m) => <GButton key={m} type="button" className={cn('mo-filter-pill', props.mode === m && 'is-active')} onClick={() => props.setMode(m)}>{{ light: '浅色', dark: '深色', system: '跟随系统' }[m]}</GButton>)}</div>
               </div>
               <div className="mo-pers-section">
                 <h4>密度</h4>
-                <div className="mo-pill-row">{(['comfortable', 'compact'] as Density[]).map((d) => <button key={d} type="button" className={cn('mo-filter-pill', props.density === d && 'is-active')} onClick={() => props.setDensity(d)}>{d === 'comfortable' ? '舒适' : '紧凑'}</button>)}</div>
+                <div className="mo-pill-row">{(['comfortable', 'compact'] as Density[]).map((d) => <GButton key={d} type="button" className={cn('mo-filter-pill', props.density === d && 'is-active')} onClick={() => props.setDensity(d)}>{d === 'comfortable' ? '舒适' : '紧凑'}</GButton>)}</div>
               </div>
               <div className="mo-pers-section">
                 <h4>强调色</h4>
                 <div className="mo-accent-row">
                   {ACCENT_SWATCHES.map((s) => (
-                    <button key={s.name} type="button" className={cn('mo-accent-dot', (props.personalization.accent || null) === s.value && 'is-active')} title={s.name} style={{ background: s.value || 'var(--accent)' }} onClick={() => props.updatePersonalization({ accent: s.value })} aria-label={s.name} />
+                    <GButton key={s.name} type="button" className={cn('mo-accent-dot', (props.personalization.accent || null) === s.value && 'is-active')} title={s.name} style={{ background: s.value || 'var(--accent)' }} onClick={() => props.updatePersonalization({ accent: s.value })} aria-label={s.name} />
                   ))}
-                  <input type="color" aria-label="自定义强调色" value={/^#[0-9a-f]{6}$/i.test(props.personalization.accent || '') ? props.personalization.accent! : '#126bdc'} onChange={(e) => props.updatePersonalization({ accent: e.target.value })} />
+                  <GInput type="color" aria-label="自定义强调色" value={/^#[0-9a-f]{6}$/i.test(props.personalization.accent || '') ? props.personalization.accent! : '#126bdc'} onChange={(e: any) => props.updatePersonalization({ accent: e.target.value })} />
                 </div>
               </div>
               <div className="mo-pers-section">
                 <h4>动效</h4>
-                <label className="mo-check-chip"><input type="checkbox" checked={props.personalization.reduceMotion} onChange={(e) => props.updatePersonalization({ reduceMotion: e.target.checked })} /><span>减弱动效（全部动画停止）</span></label>
+                <label className="mo-check-chip"><GInput type="checkbox" checked={props.personalization.reduceMotion} onChange={(e: any) => props.updatePersonalization({ reduceMotion: e.target.checked })} /><span>减弱动效（全部动画停止）</span></label>
               </div>
               <div className="mo-pers-section">
                 <h4>侧栏</h4>
-                <label className="mo-check-chip"><input type="checkbox" checked={props.personalization.showRail} onChange={(e) => props.updatePersonalization({ showRail: e.target.checked })} /><span>展开侧栏导航</span></label>
+                <label className="mo-check-chip"><GInput type="checkbox" checked={props.personalization.showRail} onChange={(e: any) => props.updatePersonalization({ showRail: e.target.checked })} /><span>展开侧栏导航</span></label>
               </div>
             </div>
 
@@ -302,12 +303,12 @@ export function SettingsPage(props: SetProps) {
               <h4>背景</h4>
               <div className="mo-pill-row">
                 {BACKGROUND_PRESETS.map((preset: any) => (
-                  <button key={preset.value ?? preset.id ?? preset.key} type="button" className={cn('mo-filter-pill', props.personalization.background === (preset.value ?? preset.id ?? preset.key) && 'is-active')} onClick={() => props.updatePersonalization({ background: (preset.value ?? preset.id ?? preset.key) })}>{preset.label ?? preset.name ?? preset.value}</button>
+                  <GButton key={preset.value ?? preset.id ?? preset.key} type="button" className={cn('mo-filter-pill', props.personalization.background === (preset.value ?? preset.id ?? preset.key) && 'is-active')} onClick={() => props.updatePersonalization({ background: (preset.value ?? preset.id ?? preset.key) })}>{preset.label ?? preset.name ?? preset.value}</GButton>
                 ))}
               </div>
               <label className="mo-set-label" htmlFor="mo-wallpaper">自定义壁纸地址（可选）</label>
-              <input id="mo-wallpaper" className="input" value={props.personalization.wallpaper || ''} placeholder="https://… 图片地址" onChange={(e) => props.updatePersonalization({ wallpaper: e.target.value.trim() || null, background: e.target.value.trim() ? 'custom' : props.personalization.background })} />
-              <div className="mo-range-control"><span>壁纸模糊</span><input type="range" min={0} max={40} value={props.personalization.wallpaperBlur} onChange={(e) => props.updatePersonalization({ wallpaperBlur: Number(e.target.value) })} /><span>{props.personalization.wallpaperBlur}px</span></div>
+              <GInput id="mo-wallpaper" className="input" value={props.personalization.wallpaper || ''} placeholder="https://… 图片地址" onChange={(e: any) => props.updatePersonalization({ wallpaper: e.target.value.trim() || null, background: e.target.value.trim() ? 'custom' : props.personalization.background })} />
+              <div className="mo-range-control"><span>壁纸模糊</span><GInput type="range" min={0} max={40} value={props.personalization.wallpaperBlur} onChange={(e: any) => props.updatePersonalization({ wallpaperBlur: Number(e.target.value) })} /><span>{props.personalization.wallpaperBlur}px</span></div>
             </div>
 
             <div className="mo-pers-grid">
@@ -320,7 +321,7 @@ export function SettingsPage(props: SetProps) {
                 <div className="mo-pers-section" key={key}>
                   <h4>{label}</h4>
                   <div className="mo-range-control">
-                    <input type="range" min={min} max={max} step={step} value={Number(props.personalization[key] ?? getThemeDefaults(props.theme, document.documentElement.dataset.mode === 'dark' ? 'dark' : 'light')[key === 'pageWidth' ? 'pageWidth' : key])} onChange={(e) => props.updatePersonalization({ [key]: Number(e.target.value) } as Partial<Personalization>)} />
+                    <GInput type="range" min={min} max={max} step={step} value={Number(props.personalization[key] ?? getThemeDefaults(props.theme, document.documentElement.dataset.mode === 'dark' ? 'dark' : 'light')[key === 'pageWidth' ? 'pageWidth' : key])} onChange={(e: any) => props.updatePersonalization({ [key]: Number(e.target.value) } as Partial<Personalization>)} />
                     <span className="mono">{String(props.personalization[key] ?? '自动')}</span>
                   </div>
                 </div>
@@ -329,10 +330,10 @@ export function SettingsPage(props: SetProps) {
 
             <div className="mo-pers-section">
               <h4>自定义 CSS</h4>
-              <textarea className="textarea mono" rows={4} maxLength={PERSONALIZATION_MAX_CSS} value={props.personalization.customCss} placeholder=".page-head { … }" onChange={(e) => props.updatePersonalization({ customCss: e.target.value })} />
+              <textarea className="textarea mono" rows={4} maxLength={PERSONALIZATION_MAX_CSS} value={props.personalization.customCss} placeholder=".page-head { … }" onChange={(e: any) => props.updatePersonalization({ customCss: e.target.value })} />
               <div className="mo-field-hint">最多 {PERSONALIZATION_MAX_CSS} 字符，只作用于当前浏览器。</div>
             </div>
-          </section>
+          </GlassPanel>
 
           {APPEARANCE_GROUP && (
             <details className="panel mo-legacy-appearance">
@@ -346,7 +347,7 @@ export function SettingsPage(props: SetProps) {
       {tab === 'system' && (
         <div className="mo-settings-groups">
           <UpdatePanel />
-          <section className="panel mo-settings-group">
+          <GlassPanel className="panel mo-settings-group">
             <div className="panel-head"><div><div className="panel-title">运行状态</div><div className="panel-sub">本机 v{meta?.version || ''} · Python {meta?.python || ''} · {meta?.platform || ''}</div></div></div>
             <div className="mo-sys-grid">
               <div><span className="text-dim"><HardDrive size={14} /> 磁盘</span><strong>{sizeText(stats?.disk?.used)} / {sizeText(stats?.disk?.total)}</strong></div>
@@ -354,9 +355,9 @@ export function SettingsPage(props: SetProps) {
               <div><span className="text-dim">下载目录</span><span className="mono">{stats?.download_dir || ''}</span></div>
               <div><span className="text-dim">数据目录</span><span className="mono">{meta?.data_dir || ''}</span></div>
             </div>
-          </section>
+          </GlassPanel>
 
-          <section className="panel mo-settings-group">
+          <GlassPanel className="panel mo-settings-group">
             <div className="panel-head"><div><div className="panel-title">远程访问 · 其它电脑上看同一个库</div><div className="panel-sub">源、任务、下载历史都存在运行服务的这台机器上</div></div><span className={'badge ' + (net?.lan_enabled ? 'badge-good' : 'badge-neutral')}>{net?.lan_enabled ? '已开放局域网' : '仅本机'}</span></div>
             <div className="mo-sys-info">
               <div>本机地址：<code>{net?.local_url || '—'}</code></div>
@@ -364,23 +365,23 @@ export function SettingsPage(props: SetProps) {
               {net?.lan_enabled && net?.token_enabled === false && <div className="mo-warn-line"><AlertTriangle size={14} /> 没有设置访问令牌 —— 同一网络里的任何设备都能打开并操作。</div>}
             </div>
             <div className="mo-toolbar-row">
-              <button type="button" className="btn btn-secondary btn-sm" onClick={() => { setField('web_host', '0.0.0.0'); toast('已把监听地址设为 0.0.0.0', '保存设置并重启服务后生效', 'info'); }}><Globe2 size={14} /> 允许局域网访问</button>
-              <button type="button" className="btn btn-secondary btn-sm" onClick={() => { setField('web_host', '127.0.0.1'); toast('已把监听地址设为 127.0.0.1', '保存设置并重启服务后生效', 'info'); }}>仅本机</button>
+              <GButton type="button" className="btn btn-secondary btn-sm" onClick={() => { setField('web_host', '0.0.0.0'); toast('已把监听地址设为 0.0.0.0', '保存设置并重启服务后生效', 'info'); }}><Globe2 size={14} /> 允许局域网访问</GButton>
+              <GButton type="button" className="btn btn-secondary btn-sm" onClick={() => { setField('web_host', '127.0.0.1'); toast('已把监听地址设为 127.0.0.1', '保存设置并重启服务后生效', 'info'); }}>仅本机</GButton>
               <span className="text-dim">修改后需点击「保存设置」并重启服务生效。</span>
             </div>
-          </section>
+          </GlassPanel>
 
-          <section className="panel mo-settings-group">
+          <GlassPanel className="panel mo-settings-group">
             <div className="panel-head"><div><div className="panel-title">外部依赖 · ffmpeg</div><div className="panel-sub">HLS 分片转封装 mp4 所需</div></div><span className={'badge ' + (ffmpegInfo ? 'badge-good' : 'badge-warn')}>{ffmpegInfo ? '可用' : '未就绪'}</span></div>
             <p className="text-dim">ffmpeg 用于把 HLS 分片转封装为标准 mp4；缺失时会把分片拼接为 .ts。路径：<span className="mono">{ffmpeg?.path || '—'}</span></p>
             <div className="mo-toolbar-row">
-              <button type="button" className="btn btn-secondary btn-sm" onClick={() => void installFfmpeg()}><DownloadCloud size={14} /> 一键下载安装</button>
-              <button type="button" className="btn btn-secondary btn-sm" onClick={() => setTab('system')}><RefreshCw size={14} /> 重新检测</button>
+              <GButton type="button" className="btn btn-secondary btn-sm" onClick={() => void installFfmpeg()}><DownloadCloud size={14} /> 一键下载安装</GButton>
+              <GButton type="button" className="btn btn-secondary btn-sm" onClick={() => setTab('system')}><RefreshCw size={14} /> 重新检测</GButton>
               {ffmpeg?.job?.message && <span className="text-dim">{ffmpeg.job.message}</span>}
             </div>
-          </section>
+          </GlassPanel>
 
-          <section className="panel mo-settings-group">
+          <GlassPanel className="panel mo-settings-group">
             <div className="panel-head"><div><div className="panel-title">浏览器取流 · 播放器嗅探</div><div className="panel-sub">用无头浏览器执行站点 JS 并截获真实 m3u8 / mp4</div></div><span className={'badge ' + (resolver?.usable ? 'badge-good' : 'badge-warn')}>{resolver?.usable ? '就绪' : '不可用'}</span></div>
             <p className="text-dim">需要 Node.js + Chromium 内核（可用已装的 Edge/Chrome）。{resolver?.reason ? ' 原因：' + resolver.reason : ''}</p>
             <div className="mo-sys-info">
@@ -389,21 +390,21 @@ export function SettingsPage(props: SetProps) {
               <div>嗅探缓存：{resolver?.cache ?? 0} 条</div>
             </div>
             <div className="mo-toolbar-row">
-              <button type="button" className="btn btn-secondary btn-sm" onClick={() => void clearResolverCache()}>清空嗅探缓存</button>
-              <button type="button" className="btn btn-secondary btn-sm" onClick={async () => { const r = await api<BrowserResolverStatus>('/api/system/browser-resolver'); if (r.ok && r.data) { setResolver(r.data); toast(r.data.usable ? '浏览器取流就绪' : '不可用：' + (r.data.reason || ''), undefined, r.data.usable ? 'success' : 'warning'); } }}><RefreshCw size={14} /> 重新检测</button>
+              <GButton type="button" className="btn btn-secondary btn-sm" onClick={() => void clearResolverCache()}>清空嗅探缓存</GButton>
+              <GButton type="button" className="btn btn-secondary btn-sm" onClick={async () => { const r = await api<BrowserResolverStatus>('/api/system/browser-resolver'); if (r.ok && r.data) { setResolver(r.data); toast(r.data.usable ? '浏览器取流就绪' : '不可用：' + (r.data.reason || ''), undefined, r.data.usable ? 'success' : 'warning'); } }}><RefreshCw size={14} /> 重新检测</GButton>
             </div>
-          </section>
+          </GlassPanel>
 
-          <section className="panel mo-settings-group">
+          <GlassPanel className="panel mo-settings-group">
             <div className="panel-head"><div><div className="panel-title">维护</div><div className="panel-sub">清理与重置操作</div></div></div>
             <div className="mo-toolbar-row">
-              <button type="button" className="btn btn-secondary btn-sm" onClick={() => void cleanTemp()}><Trash2 size={14} /> 清理临时分片</button>
-              <button type="button" className="btn btn-secondary btn-sm" onClick={() => void purgeTasks()}><Trash2 size={14} /> 清理未完成任务记录</button>
+              <GButton type="button" className="btn btn-secondary btn-sm" onClick={() => void cleanTemp()}><Trash2 size={14} /> 清理临时分片</GButton>
+              <GButton type="button" className="btn btn-secondary btn-sm" onClick={() => void purgeTasks()}><Trash2 size={14} /> 清理未完成任务记录</GButton>
               <a className="btn btn-secondary btn-sm" href="/api/sources/export?download=1&include_builtin=1"><FolderOpen size={14} /> 导出全部源配置</a>
-              <button type="button" className="btn btn-danger btn-sm" onClick={() => void factoryReset()}><AlertTriangle size={14} /> 恢复出厂设置</button>
+              <GButton type="button" className="btn btn-danger btn-sm" onClick={() => void factoryReset()}><AlertTriangle size={14} /> 恢复出厂设置</GButton>
             </div>
             <p className="text-dim">恢复出厂会清空所有配置、源和任务记录，请谨慎操作。</p>
-          </section>
+          </GlassPanel>
         </div>
       )}
 

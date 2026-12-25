@@ -1,3 +1,4 @@
+import { GButton, GInput } from '../components/glisse';
 import { useCallback, useEffect, useState } from 'react';
 import { ArrowUp, Check, Folder, FolderPlus, HardDrive, LoaderCircle, X } from 'lucide-react';
 import { Modal } from '../components/Modal';
@@ -75,30 +76,30 @@ export function PathPicker({ title = '选择路径', initialPath = '', shortcuts
       size="xl"
       className="mo-picker-modal"
       footer={<>
-        <button type="button" className="btn btn-secondary btn-sm" onClick={onClose}>取消</button>
-        <button type="button" className="btn btn-primary btn-sm" disabled={loading || !data?.path}
+        <GButton type="button" className="btn btn-secondary btn-sm" onClick={onClose}>取消</GButton>
+        <GButton type="button" className="btn btn-primary btn-sm" disabled={loading || !data?.path}
                 onClick={() => data?.path && onConfirm(data.path)}>
           <Check size={15} /> 选择此路径
-        </button>
+        </GButton>
       </>}
     >
       <div className="mo-picker">
         <aside className="mo-picker-side" aria-label="快捷位置">
           <div className="mo-picker-side-title">快捷位置</div>
           {shortcuts.map((s) => (
-            <button key={s.label + s.path} type="button" className="mo-picker-shortcut" onClick={() => go(s.path)} title={s.path}>
+            <GButton key={s.label + s.path} type="button" className="mo-picker-shortcut" onClick={() => go(s.path)} title={s.path}>
               <HardDrive size={15} /><span>{s.label}</span>
-            </button>
+            </GButton>
           ))}
-          <button type="button" className="mo-picker-shortcut" onClick={() => go('')} title="默认起始位置 / 盘符">
+          <GButton type="button" className="mo-picker-shortcut" onClick={() => go('')} title="默认起始位置 / 盘符">
             <HardDrive size={15} /><span>我的电脑 / 根</span>
-          </button>
+          </GButton>
         </aside>
         <section className="mo-picker-main">
           <div className="mo-picker-bar">
-            <button type="button" className="btn btn-secondary btn-sm" onClick={goUp} disabled={!data?.parent || loading}>
+            <GButton type="button" className="btn btn-secondary btn-sm" onClick={goUp} disabled={!data?.parent || loading}>
               <ArrowUp size={14} /> 上一级
-            </button>
+            </GButton>
             <code className="mo-picker-path" title={current}>{data?.is_drive_list ? '我的电脑' : (current || '…')}</code>
             {free?.total ? <span className="mo-picker-free">可用 {sizeText(free.free)} / {sizeText(free.total)}</span> : null}
           </div>
@@ -109,20 +110,20 @@ export function PathPicker({ title = '选择路径', initialPath = '', shortcuts
             {loading && <div className="mo-picker-empty"><LoaderCircle size={16} className="spin" /> 正在读取目录…</div>}
             {!loading && !error && entries.length === 0 && <div className="mo-picker-empty">这个文件夹里没有子文件夹。</div>}
             {!loading && entries.map((entry) => (
-              <button key={entry.path} type="button" className="mo-picker-row" onClick={() => go(entry.path)} title={entry.path}>
+              <GButton key={entry.path} type="button" className="mo-picker-row" onClick={() => go(entry.path)} title={entry.path}>
                 <Folder size={18} /><span>{entry.name}</span>
-              </button>
+              </GButton>
             ))}
           </div>
 
           <div className="mo-picker-mkdir">
-            <input className="input" value={newName} onChange={(e) => setNewName(e.target.value)}
+            <GInput className="input" value={newName} onChange={(e) => setNewName(e.target.value)}
                    onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void makeDir(); } }}
                    placeholder="新建文件夹名称" aria-label="新建文件夹名称" disabled={!data?.path} />
-            <button type="button" className="btn btn-secondary btn-sm" disabled={!newName.trim() || !data?.path || mkdirBusy}
+            <GButton type="button" className="btn btn-secondary btn-sm" disabled={!newName.trim() || !data?.path || mkdirBusy}
                     onClick={() => void makeDir()}>
               {mkdirBusy ? <LoaderCircle size={14} className="spin" /> : <FolderPlus size={14} />} 新建文件夹
-            </button>
+            </GButton>
           </div>
         </section>
       </div>

@@ -1,3 +1,4 @@
+import { GButton, GInput } from '../components/glisse';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -449,14 +450,14 @@ export function VideoPlayer({ request, onClose }: Props) {
         {mask && <div className="mo-vp-mask"><span className="mo-spinner" aria-hidden="true" /><span>{mask}</span></div>}
 
         {!mask && !playing && resumeAt === null && countdown === null && (
-          <button type="button" className="mo-vp-bigplay" onClick={tryPlay} aria-label="播放"><Play size={30} /></button>
+          <GButton type="button" className="mo-vp-bigplay" onClick={tryPlay} aria-label="播放"><Play size={30} /></GButton>
         )}
 
         {resumeAt !== null && (
           <div className="mo-vp-resume">
             <span>上次看到 {fmt(resumeAt)}</span>
-            <button type="button" className="mo-vp-chip" onClick={() => { const v = videoRef.current; if (v) v.currentTime = resumeAt; setResumeAt(null); tryPlay(); }}>继续播放</button>
-            <button type="button" className="mo-vp-chip ghost" onClick={() => { writeResumeEntry(item.key, null); setResumeAt(null); tryPlay(); }}>从头开始</button>
+            <GButton type="button" className="mo-vp-chip" onClick={() => { const v = videoRef.current; if (v) v.currentTime = resumeAt; setResumeAt(null); tryPlay(); }}>继续播放</GButton>
+            <GButton type="button" className="mo-vp-chip ghost" onClick={() => { writeResumeEntry(item.key, null); setResumeAt(null); tryPlay(); }}>从头开始</GButton>
           </div>
         )}
 
@@ -464,8 +465,8 @@ export function VideoPlayer({ request, onClose }: Props) {
           <div className="mo-vp-next">
             <div>即将播放：{playlist[index + 1]?.title || '下一集'}（{countdown} 秒）</div>
             <div className="mo-vp-next-ops">
-              <button type="button" className="mo-vp-chip" onClick={advance}>立即播放</button>
-              <button type="button" className="mo-vp-chip ghost" onClick={() => setCountdown(null)}>取消</button>
+              <GButton type="button" className="mo-vp-chip" onClick={advance}>立即播放</GButton>
+              <GButton type="button" className="mo-vp-chip ghost" onClick={() => setCountdown(null)}>取消</GButton>
             </div>
           </div>
         )}
@@ -474,35 +475,35 @@ export function VideoPlayer({ request, onClose }: Props) {
 
         <div className="mo-vp-top">
           <div className="mo-vp-title">{request.heading || item.title}{playlist.length > 1 ? '　' + (index + 1) + ' / ' + playlist.length : ''}</div>
-          <button type="button" className="mo-vp-icon" onClick={onClose} aria-label="关闭播放器"><X size={20} /></button>
+          <GButton type="button" className="mo-vp-icon" onClick={onClose} aria-label="关闭播放器"><X size={20} /></GButton>
         </div>
 
         <div className="mo-vp-controls" onClick={(e) => e.stopPropagation()}>
           <div className="mo-vp-progress">
             <div className="mo-vp-buffer" style={{ width: bufPct + '%' }} />
             <div className="mo-vp-played" style={{ width: pct + '%' }} />
-            <input
+            <GInput
               type="range" min={0} max={1000} step={1} value={Math.round(pct * 10)} aria-label="播放进度"
               onChange={(e) => { const v = videoRef.current; if (v && duration) v.currentTime = (Number(e.target.value) / 1000) * duration; }}
             />
           </div>
           <div className="mo-vp-row">
-            <button type="button" className="mo-vp-icon" onClick={() => go(-1)} disabled={index <= 0} aria-label="上一集"><ChevronLeft size={20} /></button>
-            <button type="button" className="mo-vp-icon main" onClick={() => { const v = videoRef.current; if (!v) return; if (v.paused) tryPlay(); else v.pause(); }} aria-label={playing ? '暂停' : '播放'}>
+            <GButton type="button" className="mo-vp-icon" onClick={() => go(-1)} disabled={index <= 0} aria-label="上一集"><ChevronLeft size={20} /></GButton>
+            <GButton type="button" className="mo-vp-icon main" onClick={() => { const v = videoRef.current; if (!v) return; if (v.paused) tryPlay(); else v.pause(); }} aria-label={playing ? '暂停' : '播放'}>
               {playing ? <Pause size={20} /> : <Play size={20} />}
-            </button>
-            <button type="button" className="mo-vp-icon" onClick={() => go(1)} disabled={index >= playlist.length - 1} aria-label="下一集"><ChevronRight size={20} /></button>
+            </GButton>
+            <GButton type="button" className="mo-vp-icon" onClick={() => go(1)} disabled={index >= playlist.length - 1} aria-label="下一集"><ChevronRight size={20} /></GButton>
             <span className="mo-vp-clock">{fmt(time)} / {fmt(duration)}</span>
             <span className="mo-vp-grow" />
 
             <div className="mo-vp-pop-wrap">
-              <button type="button" className="mo-vp-text" onClick={() => setMenu(menu === 'speed' ? '' : 'speed')}>{rate}x</button>
+              <GButton type="button" className="mo-vp-text" onClick={() => setMenu(menu === 'speed' ? '' : 'speed')}>{rate}x</GButton>
               {menu === 'speed' && (
                 <div className="mo-vp-menu">
                   {SPEEDS.map((s) => (
-                    <button key={s} type="button" className={'mo-vp-mi' + (Math.abs(s - rate) < 0.01 ? ' active' : '')} onClick={() => setSpeed(s)}>
+                    <GButton key={s} type="button" className={'mo-vp-mi' + (Math.abs(s - rate) < 0.01 ? ' active' : '')} onClick={() => setSpeed(s)}>
                       <span>{s}x</span>{Math.abs(s - rate) < 0.01 && <Check size={14} />}
-                    </button>
+                    </GButton>
                   ))}
                 </div>
               )}
@@ -510,14 +511,14 @@ export function VideoPlayer({ request, onClose }: Props) {
 
             {rates.length > 1 && (
               <div className="mo-vp-pop-wrap">
-                <button type="button" className="mo-vp-text" onClick={() => setMenu(menu === 'quality' ? '' : 'quality')}>画质</button>
+                <GButton type="button" className="mo-vp-text" onClick={() => setMenu(menu === 'quality' ? '' : 'quality')}>画质</GButton>
                 {menu === 'quality' && (
                   <div className="mo-vp-menu">
-                    <button type="button" className={'mo-vp-mi' + (currentLevel === -1 ? ' active' : '')} onClick={() => setQuality(-1)}><span>自动</span>{currentLevel === -1 && <Check size={14} />}</button>
+                    <GButton type="button" className={'mo-vp-mi' + (currentLevel === -1 ? ' active' : '')} onClick={() => setQuality(-1)}><span>自动</span>{currentLevel === -1 && <Check size={14} />}</GButton>
                     {rates.map((h, i) => (
-                      <button key={i} type="button" className={'mo-vp-mi' + (currentLevel === i ? ' active' : '')} onClick={() => setQuality(i)}>
+                      <GButton key={i} type="button" className={'mo-vp-mi' + (currentLevel === i ? ' active' : '')} onClick={() => setQuality(i)}>
                         <span>{h ? h + 'p' : '档位 ' + (i + 1)}</span>{currentLevel === i && <Check size={14} />}
-                      </button>
+                      </GButton>
                     ))}
                   </div>
                 )}
@@ -526,14 +527,14 @@ export function VideoPlayer({ request, onClose }: Props) {
 
             {tracks.length > 0 && (
               <div className="mo-vp-pop-wrap">
-                <button type="button" className={'mo-vp-icon' + (trackIndex >= 0 ? ' on' : '')} onClick={() => setMenu(menu === 'subtitle' ? '' : 'subtitle')} aria-label="字幕" title="字幕 (C)"><Captions size={18} /></button>
+                <GButton type="button" className={'mo-vp-icon' + (trackIndex >= 0 ? ' on' : '')} onClick={() => setMenu(menu === 'subtitle' ? '' : 'subtitle')} aria-label="字幕" title="字幕 (C)"><Captions size={18} /></GButton>
                 {menu === 'subtitle' && (
                   <div className="mo-vp-menu">
-                    <button type="button" className={'mo-vp-mi' + (trackIndex < 0 ? ' active' : '')} onClick={() => selectTrack(-1)}><span>关闭字幕</span>{trackIndex < 0 && <Check size={14} />}</button>
+                    <GButton type="button" className={'mo-vp-mi' + (trackIndex < 0 ? ' active' : '')} onClick={() => selectTrack(-1)}><span>关闭字幕</span>{trackIndex < 0 && <Check size={14} />}</GButton>
                     {tracks.map((t, i) => (
-                      <button key={i} type="button" className={'mo-vp-mi' + (trackIndex === i ? ' active' : '')} onClick={() => selectTrack(i)}>
+                      <GButton key={i} type="button" className={'mo-vp-mi' + (trackIndex === i ? ' active' : '')} onClick={() => selectTrack(i)}>
                         <span>{t.language || t.name}</span>{trackIndex === i && <Check size={14} />}
-                      </button>
+                      </GButton>
                     ))}
                   </div>
                 )}
@@ -542,22 +543,22 @@ export function VideoPlayer({ request, onClose }: Props) {
 
             {dmItems.length > 0 && (
               <div className="mo-vp-pop-wrap">
-                <button type="button" className={'mo-vp-icon' + (dmOn ? ' on' : '')} onClick={() => setMenu(menu === 'danmaku' ? '' : 'danmaku')} aria-label="弹幕" title="弹幕 (D)">
+                <GButton type="button" className={'mo-vp-icon' + (dmOn ? ' on' : '')} onClick={() => setMenu(menu === 'danmaku' ? '' : 'danmaku')} aria-label="弹幕" title="弹幕 (D)">
                   <MessageSquareText size={18} /><span className="mo-vp-badge">{dmItems.length > 999 ? Math.round(dmItems.length / 100) / 10 + 'k' : dmItems.length}</span>
-                </button>
+                </GButton>
                 {menu === 'danmaku' && (
                   <div className="mo-vp-menu wide">
-                    <button type="button" className={'mo-vp-mi' + (dmOn ? ' active' : '')} onClick={() => { setDmOn((p) => { patchPrefs({ danmaku: !p }); return !p; }); }}><span>弹幕：{dmOn ? '开' : '关'}</span>{dmOn && <Check size={14} />}</button>
+                    <GButton type="button" className={'mo-vp-mi' + (dmOn ? ' active' : '')} onClick={() => { setDmOn((p) => { patchPrefs({ danmaku: !p }); return !p; }); }}><span>弹幕：{dmOn ? '开' : '关'}</span>{dmOn && <Check size={14} />}</GButton>
                     <div className="mo-vp-menu-label">字号</div>
                     <div className="mo-vp-row2">
                       {[['小', 0.8], ['中', 1], ['大', 1.3]].map(([label, v]) => (
-                        <button key={String(v)} type="button" className={'mo-vp-chip' + (Math.abs(dmScale - Number(v)) < 0.05 ? '' : ' ghost')} onClick={() => setDmScale(Number(v))}>{label}</button>
+                        <GButton key={String(v)} type="button" className={'mo-vp-chip' + (Math.abs(dmScale - Number(v)) < 0.05 ? '' : ' ghost')} onClick={() => setDmScale(Number(v))}>{label}</GButton>
                       ))}
                     </div>
                     <div className="mo-vp-menu-label">透明度</div>
                     <div className="mo-vp-row2">
                       {[0.3, 0.55, 0.85, 1].map((v) => (
-                        <button key={v} type="button" className={'mo-vp-chip' + (Math.abs(dmOpacity - v) < 0.05 ? '' : ' ghost')} onClick={() => setDmOpacity(v)}>{Math.round(v * 100)}%</button>
+                        <GButton key={v} type="button" className={'mo-vp-chip' + (Math.abs(dmOpacity - v) < 0.05 ? '' : ' ghost')} onClick={() => setDmOpacity(v)}>{Math.round(v * 100)}%</GButton>
                       ))}
                     </div>
                   </div>
@@ -565,14 +566,14 @@ export function VideoPlayer({ request, onClose }: Props) {
               </div>
             )}
 
-            <button type="button" className="mo-vp-icon" onClick={toggleMute} aria-label="静音">{muted || volume === 0 ? <VolumeX size={18} /> : <Volume2 size={18} />}</button>
-            <input
+            <GButton type="button" className="mo-vp-icon" onClick={toggleMute} aria-label="静音">{muted || volume === 0 ? <VolumeX size={18} /> : <Volume2 size={18} />}</GButton>
+            <GInput
               className="mo-vp-vol" type="range" min={0} max={100} step={1} value={Math.round((muted ? 0 : volume) * 100)} aria-label="音量"
               onChange={(e) => changeVolume(Number(e.target.value) / 100)}
             />
-            <button type="button" className="mo-vp-icon" onClick={togglePip} aria-label="画中画"><PictureInPicture2 size={18} /></button>
-            <button type="button" className="mo-vp-icon" onClick={toggleFullscreen} aria-label="全屏">{fullscreen ? <Minimize size={18} /> : <Maximize size={18} />}</button>
-            <button type="button" className="mo-vp-icon" onClick={() => setMenu(menu === 'help' ? '' : 'help')} aria-label="快捷键"><Settings2 size={17} /></button>
+            <GButton type="button" className="mo-vp-icon" onClick={togglePip} aria-label="画中画"><PictureInPicture2 size={18} /></GButton>
+            <GButton type="button" className="mo-vp-icon" onClick={toggleFullscreen} aria-label="全屏">{fullscreen ? <Minimize size={18} /> : <Maximize size={18} />}</GButton>
+            <GButton type="button" className="mo-vp-icon" onClick={() => setMenu(menu === 'help' ? '' : 'help')} aria-label="快捷键"><Settings2 size={17} /></GButton>
             {menu === 'help' && (
               <div className="mo-vp-menu wide help">
                 <div>空格 播放/暂停 · ←→ 5 秒 · J/L 10 秒</div>

@@ -1,3 +1,4 @@
+@layer legacy {
 /* ── PCL-style workspace shell ──────────────────────────────────────── */
 .workspace-shell {
   flex: 1; display: grid; grid-template-columns: 226px minmax(0, 1fr); align-items: start; gap: 16px;
@@ -69,4 +70,6 @@ html[data-theme="mica"] .rail-primary-icon, html[data-theme="classic"] .rail-pri
 @media (max-width: 760px) {
   .workspace-shell { padding-top: 17px; padding-bottom: 28px; }
   .page-transition { animation-duration: 280ms; }
+}
+
 }

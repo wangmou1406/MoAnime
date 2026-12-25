@@ -4,6 +4,24 @@
 版本号在 `source/core/config.py` 的 `VERSION` 里，改版本时记得同步
 `desktop/installer.nsi`、`desktop/version_info.txt` 与 `desktop/webview2-host/*.csproj`。
 
+## [3.4.3] - 2026-12-26
+
+### 新增
+
+* **glisse 液态玻璃全站重构**：WebUI 接入 `glisse@1.0.2`（React 18+，已实测兼容 React 19；自带材质与样式、无运行时依赖），按真实液态玻璃材质重做全站界面：
+  - 新增适配层 `source/webui/src/components/glisse.tsx`：`GButton` / `GInput` / `GSelect` / `GlassPanel` 等封装，把原有 `<button className="btn ...">`、`<input>`、`<select>`、`.panel` 容器批量迁移到 glisse Button / Input / Select / Glass，原有受控逻辑、事件与业务 API 保持不变。
+  - 全站覆盖：侧栏导航（激活项 accent filled）、顶栏、工作页签条、卡片/面板、按钮（glass / filled / destructive）、输入框与搜索框、开关（Switch）、滑块（Slider）、分段控件（SegmentedControl）、进度条（Progress）、Toast、Modal、路径选择器、Ctrl+K 命令面板；侧栏/顶栏/页签/面板全部由 glisse Glass 渲染。
+  - 主题桥接 `source/webui/src/styles/glisse.css`：`--lg-*` 映射清岚 `--accent/--text/--panel/--line` 等变量；`body[data-theme=resolvedMode]` 驱动 glisse 亮/暗；`ambient-bg` 标记 `data-glisse-backdrop`；玻璃模糊 9px / 饱和度 1.85；旧样式包进 `@layer legacy` 让 glisse 无层级样式接管视觉，并补回目录字段、命令面板等布局规则与 `is-active` / `aria-pressed` / `aria-current` 选中态高亮。
+  - 设置页开关、动漫源开关改用 glisse Switch；主题卡/设置标签/筛选胶囊/背景选项等恢复 accent 选中反馈。
+* **glisse 弹窗**：共享 `Modal` 改由 glisse Modal（原生 dialog top-layer 玻璃）渲染，保留 `open/onClose/title/description/footer/size/busy/hideClose` API，PathPicker / 确认框 / 免责声明自动获得玻璃弹窗；CommandPalette 改由 glisse Modal 渲染，修复标题栏留白、宽度与列表滚动。
+* 主题家族（glass / mica / classic）下 glisse 控件随主题色与亮暗模式变化；3.4.2 的服务端客户端状态、旧 localStorage 迁移逻辑保持不变。
+
+### 测试与实测
+
+* `npm run typecheck`、`npm run build`、`node source/tools/check_frontend.cjs` 通过；SPA 产物更新为 `assets/index-CctuTjkC.js`（596,080 B）与 `assets/index-BCtZ_DZR.css`。
+* 浏览器实测：概览 / 检索 / 动漫源 / 任务 / 媒体库 / 音乐 / 设置 / 日志 8 个页面正常渲染；桌面 1912 与 1256、移动 375（iframe）均无横向溢出；计算样式确认 `.lg-glass` 带 `data-rim` / base64 折射边、`backdrop-filter` 与玻璃背景；主题卡 mica↔glass 服务端同步、Switch/Input/Select/checkbox 交互、路径选择器选中目录更新字段、命令面板过滤 + Enter 跳转任务页均通过；无白屏。
+* 后端回归：`selftest.py` 43/0；`test_server_state.py` 18、`test_resume.py` 21、`test_download_resume.py` 16、`test_updater_paths.py` 22 全部通过。
+
 ## [3.4.2] - 2026-12-25
 
 ### 新增

@@ -1,7 +1,9 @@
 # MoAnime WebUI
 
-3.4.2 起的 MoAnime 前端：**React 19 + TypeScript + Vite 8 + lucide-react**，
+3.4.3 起的 MoAnime 前端：**React 19 + TypeScript + Vite 8 + lucide-react + glisse**，
 基于 **清岚 II v1.3.1** 模板的壳层、主题与设计 tokens 重做。
+
+液态玻璃主题由 `glisse@1.0.2` 提供：共享 `Modal`、`CommandPalette` 与全站按钮/输入/选择/开关/滑块/面板都使用 glisse 组件或 `Glass` 材质。旧样式包在 `@layer legacy` 中，视觉由无层级的 glisse 样式接管；主题色/亮暗映射在 `src/styles/glisse.css`，React 适配层在 `src/components/glisse.tsx`。
 
 ## 开发
 
@@ -26,6 +28,8 @@ npm run build      # 输出到 ../static/spa（哈希资源 + .vite/manifest.jso
 - `src/mo/pages/*` — 概览/检索/动漫源/任务/番剧库/音乐/设置/日志
 - `src/mo/settingGroups.json` — 从旧设置页抽出的 57 项设置 schema
 - `src/mo/{mo,player}.css` — 业务补充样式与播放器样式
+- `src/components/glisse.tsx` — glisse 适配层（GButton/GInput/GSelect/GlassPanel 等）
+- `src/styles/glisse.css` — glisse `--lg-*` 主题桥接、玻璃面板布局与选中态高亮
 - `src/components/` `src/lib/` `src/styles/` — 复用的清岚模板 UI、个性化 tokens 与样式
 
 ## 与后端约定

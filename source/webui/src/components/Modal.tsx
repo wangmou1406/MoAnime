@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { cn } from '../lib/format';
 import { IconButton } from './ui';
+import { LGModal } from './glisse';
 
 const FOCUSABLE = [
   'a[href]', 'button:not([disabled])', 'input:not([disabled])', 'select:not([disabled])',
@@ -85,44 +86,27 @@ export function Modal({
   open, onClose, title, description, size = 'md', children, footer, busy = false,
   className, bodyClassName, hideClose = false, icon,
 }: ModalProps) {
-  const titleId = useId();
-  const descId = useId();
-  const ref = useDialogFocus(open, onClose, !busy);
-  if (!open) return null;
-
-  return createPortal(
-    <div
-      className="modal-layer"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget && !busy) onClose();
-      }}
+  const glisseSize: 'sm' | 'md' | 'lg' = size === 'sm' ? 'sm' : size === 'md' ? 'md' : 'lg';
+  const heading = icon ? <span className="mo-gdialog-title">{icon}{title}</span> : title;
+  const content = description ? (
+    <>
+      <p className="mo-gdialog-desc">{description}</p>
+      {children}
+    </>
+  ) : children;
+  return (
+    <LGModal
+      open={open}
+      onOpenChange={(next: boolean) => { if (!next && !busy) onClose(); }}
+      title={heading}
+      closeButton={!hideClose}
+      footer={footer}
+      size={glisseSize}
+      dismissible={!busy}
+      className={cn(className)}
     >
-      <div
-        ref={ref}
-        className={cn('modal', 'modal-' + size, className)}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        aria-describedby={description ? descId : undefined}
-        tabIndex={-1}
-      >
-        <header className="modal-head">
-          <div className="modal-title-row">
-            {icon && <span className="modal-icon" aria-hidden="true">{icon}</span>}
-            <div>
-              <h2 id={titleId}>{title}</h2>
-              {description && <p id={descId}>{description}</p>}
-            </div>
-          </div>
-          {!hideClose && (
-            <IconButton label="关闭对话框" icon={<X size={18} />} onClick={onClose} disabled={busy} variant="plain" />
-          )}
-        </header>
-        <div className={cn('modal-body', bodyClassName)}>{children}</div>
-        {footer && <footer className="modal-foot">{footer}</footer>}
-      </div>
-    </div>,
-    document.body,
+      {bodyClassName ? <div className={bodyClassName}>{content}</div> : content}
+    </LGModal>
   );
 }
 

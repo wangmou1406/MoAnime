@@ -1,3 +1,4 @@
+import { GButton, GInput, GSelect, GlassPanel } from '../../components/glisse';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CheckCircle2, Download, Film, LoaderCircle, Play, Search, XCircle } from 'lucide-react';
 import { PageHeader } from '../../components/PageHeader';
@@ -176,19 +177,19 @@ export function SearchPage() {
     <>
       <PageHeader kicker="工作区" title="番剧检索" description="同时搜索所有已启用的动漫源；选择条目打开剧集、下载或在线播放" />
 
-      <section className="panel mo-search-panel">
+      <GlassPanel className="panel mo-search-panel">
         <form className="mo-search-form" onSubmit={(e) => { e.preventDefault(); void search(); }}>
           <div className="mo-search-input">
             <Search size={18} aria-hidden="true" />
-            <input value={keyword} onChange={(e) => setKeyword(e.target.value)} placeholder="输入番剧名称，回车检索…" aria-label="检索关键字" autoFocus />
+            <GInput value={keyword} onChange={(e: any) => setKeyword(e.target.value)} placeholder="输入番剧名称，回车检索…" aria-label="检索关键字" autoFocus />
           </div>
-          <select className="select mo-search-mode" value={mode} onChange={(e) => setMode(e.target.value as 'aggregate' | 'single')} aria-label="检索模式">
+          <GSelect className="select mo-search-mode" value={mode} onChange={(e: any) => setMode(e.target.value as 'aggregate' | 'single')} aria-label="检索模式">
             <option value="aggregate">聚合检索（所有源）</option>
             <option value="single">单源精确（第一个命中）</option>
-          </select>
-          <button type="submit" className="btn btn-primary btn-md" disabled={searching}>
+          </GSelect>
+          <GButton type="submit" className="btn btn-primary btn-md" disabled={searching}>
             {searching ? <LoaderCircle size={16} className="spin" /> : <Search size={16} />} {searching ? '检索中…' : '检索'}
-          </button>
+          </GButton>
         </form>
 
         <details className="mo-source-picker">
@@ -198,7 +199,7 @@ export function SearchPage() {
               const checked = activeSources.some((x) => x.id === s.id);
               return (
                 <label key={s.id} className={cn('mo-check-chip', checked && 'is-checked')}>
-                  <input type="checkbox" checked={checked} onChange={() => togglePick(s.id)} />
+                  <GInput type="checkbox" checked={checked} onChange={() => togglePick(s.id)} />
                   <span>{s.name}</span>
                   {s.last_error ? <span className="mo-chip-warn" title={s.last_error}>异常</span> : null}
                 </label>
@@ -212,15 +213,15 @@ export function SearchPage() {
           <div className="mo-history-row">
             <span className="mo-history-label">搜索历史</span>
             {history.slice(0, 10).map((h) => (
-              <button key={h.id ?? h.keyword} type="button" className="chip" onClick={() => { setKeyword(h.keyword); void search(h.keyword); }}>{h.keyword}</button>
+              <GButton key={h.id ?? h.keyword} type="button" className="chip" onClick={() => { setKeyword(h.keyword); void search(h.keyword); }}>{h.keyword}</GButton>
             ))}
-            <button type="button" className="chip chip-clear" onClick={clearHistory}>清空历史</button>
+            <GButton type="button" className="chip chip-clear" onClick={clearHistory}>清空历史</GButton>
           </div>
         )}
-      </section>
+      </GlassPanel>
 
       {searching && progress && (
-        <section className="panel mo-search-progress" aria-live="polite">
+        <GlassPanel className="panel mo-search-progress" aria-live="polite">
           <div className="mo-search-progress-head"><LoaderCircle size={16} className="spin" /><strong>正在检索「{keyword}」</strong><span>{progress.done} / {progress.total} 个源返回</span></div>
           <ul>
             {progress.lines.map((line, i) => (
@@ -229,7 +230,7 @@ export function SearchPage() {
               </li>
             ))}
           </ul>
-        </section>
+        </GlassPanel>
       )}
 
       {errorMsg && !searching && <div className="mo-error-box">{errorMsg}</div>}
@@ -242,11 +243,11 @@ export function SearchPage() {
       )}
 
       {payload && !searching && buckets.length === 0 && (
-        <div className="panel mo-empty-block">
+        <GlassPanel className="panel mo-empty-block">
           <Film size={26} />
           <strong>没有检索到「{payload.keyword}」</strong>
           <span>换个关键词，或到「动漫源」测试一下各源是否可用。</span>
-        </div>
+        </GlassPanel>
       )}
 
       <div className="mo-anime-list">
@@ -254,7 +255,7 @@ export function SearchPage() {
           const variants = bucket.entries;
           const first = variants[0];
           return (
-            <article key={bucket.key} className="panel mo-anime-card">
+            <GlassPanel key={bucket.key} className="panel mo-anime-card">
               <span className="mo-anime-rank">{String(bi + 1).padStart(2, '0')}</span>
               <div className="mo-anime-cover">{first.cover ? <img src={coverSrc(first.cover)} alt="" loading="lazy" referrerPolicy="no-referrer" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }} /> : <Film size={22} />}</div>
               <div className="mo-anime-main">
@@ -270,18 +271,18 @@ export function SearchPage() {
                 </div>
                 <div className="mo-anime-variants">
                   {variants.map((v, i) => (
-                    <button key={i} type="button" className={cn('mo-variant-chip', i === 0 && 'is-first')} onClick={() => void openEpisodes(v)} title={(v.source || '') + ' · 点击打开剧集'}>
+                    <GButton key={i} type="button" className={cn('mo-variant-chip', i === 0 && 'is-first')} onClick={() => void openEpisodes(v)} title={(v.source || '') + ' · 点击打开剧集'}>
                       <span className="mo-variant-source">{v.source || '未知源'}</span>
                       {v.update_info && <span className="mo-variant-sub">{v.update_info}</span>}
-                    </button>
+                    </GButton>
                   ))}
                 </div>
               </div>
               <div className="mo-anime-actions">
-                <button type="button" className="btn btn-secondary btn-sm" onClick={() => void openEpisodes(first)}><Play size={14} /> 剧集</button>
-                <button type="button" className="btn btn-primary btn-sm" onClick={() => void quickDownload(first)}><Download size={14} /> 全部下载</button>
+                <GButton type="button" className="btn btn-secondary btn-sm" onClick={() => void openEpisodes(first)}><Play size={14} /> 剧集</GButton>
+                <GButton type="button" className="btn btn-primary btn-sm" onClick={() => void quickDownload(first)}><Download size={14} /> 全部下载</GButton>
               </div>
-            </article>
+            </GlassPanel>
           );
         })}
       </div>
@@ -291,10 +292,10 @@ export function SearchPage() {
              description={session ? '勾选要下载的剧集；也可以直接在线播放某一集' : undefined}
              footer={session && !session.loading && session.episodes.length > 0 ? (
                <>
-                 <button type="button" className="btn btn-secondary btn-sm" onClick={() => setSession(null)}>取消</button>
-                 <button type="button" className="btn btn-primary btn-sm" disabled={!selectedEpisodes.length} onClick={() => void downloadSelected()}>
+                 <GButton type="button" className="btn btn-secondary btn-sm" onClick={() => setSession(null)}>取消</GButton>
+                 <GButton type="button" className="btn btn-primary btn-sm" disabled={!selectedEpisodes.length} onClick={() => void downloadSelected()}>
                    <Download size={14} /> 下载所选（{selectedEpisodes.length} 集）
-                 </button>
+                 </GButton>
                </>
              ) : undefined}>
         {session && (
@@ -305,8 +306,8 @@ export function SearchPage() {
             {!session.loading && session.episodes.length > 0 && (
               <>
                 <div className="mo-episode-toolbar">
-                  <button type="button" className="link-btn" onClick={() => setSession({ ...session, selected: session.episodes.map((_, i) => i) })}>全选</button>
-                  <button type="button" className="link-btn" onClick={() => setSession({ ...session, selected: [] })}>全不选</button>
+                  <GButton type="button" className="link-btn" onClick={() => setSession({ ...session, selected: session.episodes.map((_, i) => i) })}>全选</GButton>
+                  <GButton type="button" className="link-btn" onClick={() => setSession({ ...session, selected: [] })}>全不选</GButton>
                   <span className="text-dim">共 {session.episodes.length} 集</span>
                 </div>
                 <div className="mo-episode-list">
@@ -315,10 +316,10 @@ export function SearchPage() {
                     return (
                       <div key={i} className={cn('mo-episode-row', checked && 'is-checked')}>
                         <label className="mo-episode-check">
-                          <input type="checkbox" checked={checked} onChange={() => setSession({ ...session, selected: checked ? session.selected.filter((x) => x !== i) : [...session.selected, i] })} />
+                          <GInput type="checkbox" checked={checked} onChange={() => setSession({ ...session, selected: checked ? session.selected.filter((x) => x !== i) : [...session.selected, i] })} />
                           <span className="mo-episode-name">{ep.name || '第' + (i + 1) + '集'}</span>
                         </label>
-                        <button type="button" className="btn btn-secondary btn-sm" onClick={() => playEpisode(i)}><Play size={13} /> 在线播放</button>
+                        <GButton type="button" className="btn btn-secondary btn-sm" onClick={() => playEpisode(i)}><Play size={13} /> 在线播放</GButton>
                       </div>
                     );
                   })}

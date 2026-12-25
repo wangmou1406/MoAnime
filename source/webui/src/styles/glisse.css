@@ -1,0 +1,187 @@
+/* ============================================================================
+ * 3.4.3 · glisse 液态玻璃主题桥接
+ * glisse/styles.css 与旧样式(@layer legacy)同时存在：这里是无层级覆盖，负责把
+ * 清岚的主题色/个性化变量映射到 glisse 的 --lg-*，并让旧 .panel/.btn 等布局类
+ * 继续工作、视觉交给 glisse（.lg-glass / .lg-button / .lg-input）。
+ * ========================================================================== */
+
+/* 暗/亮跟随清岚 resolvedMode：MoApp 把 resolvedMode 写到 body[data-theme] */
+body[data-theme="light"],
+body[data-theme="dark"] {
+  --lg-fill: var(--accent, #126bdc);
+  --lg-foreground: var(--text, #14283c);
+  --lg-muted: var(--text-2, #3f566c);
+  --lg-edge: var(--line-strong, rgba(0, 0, 0, .14));
+  --lg-separator: var(--line, rgba(0, 0, 0, .12));
+  --lg-surface: var(--panel-3, rgba(250, 250, 252, .86));
+  --lg-surface-edge: var(--line-strong, rgba(0, 0, 0, .1));
+  --lg-dialog-action: var(--accent-soft, rgba(0, 0, 0, .08));
+  --lg-dialog-action-active: var(--accent-soft, rgba(0, 0, 0, .14));
+  --lg-destructive: var(--danger, #ff383c);
+  /* 让液态玻璃的霜化/折射边缘更明显（glisse 默认 blur 3px 在浅色背景上过于含蓄） */
+  --lg-blur: 9px;
+  --lg-saturate: 1.85;
+  --lg-gain: 1.04;
+}
+
+/* 旧 .panel 改为 <Glass>：去掉旧边框，让 glisse 的 rim/高光/折射主导；保留旧 padding/radius */
+.lg-glass.panel {
+  border-color: transparent;
+  color: var(--text);
+}
+.lg-glass.panel.panel-flat { background-color: var(--lg-glass); }
+
+/* glisse Button 现在覆盖了旧 .btn/.icon-btn 等视觉；这里只保留必要的布局修正 */
+.lg-button.lg-block { width: 100%; }
+.lg-button[class*="app-search"] { flex: 0 1 340px; justify-content: flex-start; min-width: 120px; }
+.lg-button[class*="app-search"] > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lg-button[class*="app-search"] .kbd { flex: 0 0 auto; }
+.lg-button.app-nav-toggle { display: none; }
+@media (max-width: 1024px) { .lg-button.app-nav-toggle { display: inline-flex; } }
+.lg-button.sidebar-collapse { margin-left: auto; }
+.lg-button.sidebar-mobile-close { display: none; }
+
+/* 旧的自定义按钮外观（icon 圆钮、标签胶囊、主题卡、分段、命令项）让 glisse 接管后，
+   仅保留布局/选中态的背景，不在旧层里与 glisse 对抗 */
+.lg-button.icon-btn, .lg-button.app-icon-btn { flex: 0 0 auto; }
+
+/* glisse 控件在滚动/窄屏里的布局保护 */
+.lg-select { max-width: 100%; }
+.lg-input { max-width: 100%; }
+
+/* 顶部/侧栏/页签 用 glisse Glass 作为容器后的布局（不改变旧的 padding/圆角变量） */
+.glisse-chrome { position: relative; }
+.app-topbar-inner.glisse-chrome, .app-sidebar-inner.glisse-chrome, .workspace-tabs-strip.glisse-chrome { border: 0; }
+/* 玻璃面板里的旧输入/select 若仍是原生元素（如 textarea），给一个接近的玻璃质感 */
+textarea.input, textarea.textarea {
+  background-color: var(--lg-field-glass, var(--field-bg));
+  border: 1px solid var(--lg-edge, var(--line));
+  border-radius: 14px;
+  color: var(--lg-foreground, var(--text));
+  -webkit-backdrop-filter: blur(12px) saturate(1.6);
+  backdrop-filter: blur(12px) saturate(1.6);
+}
+
+/* glisse 弹窗/对话框圆角与滚动：保留清岚的宽松留白 */
+dialog.lg-modal, dialog.lg-dialog { color: var(--text); }
+.mo-gdialog-desc { margin: 0 0 10px; color: var(--text-2); font-size: 12.5px; line-height: 1.6; }
+
+/* 顶栏里的外观菜单/命令面板仍是自定义浮层：给它们玻璃底色与更强的模糊 */
+.app-popover, .modal-layer .modal.mo-command {
+  background-color: var(--lg-surface, var(--popover-bg)) !important;
+  border-color: var(--line) !important;
+  -webkit-backdrop-filter: blur(30px) saturate(1.8) !important;
+  backdrop-filter: blur(30px) saturate(1.8) !important;
+}
+
+/* 底部音频坞：在旧层布局上叠一层玻璃色调（保持原布局与胶囊形状） */
+.mo-audio-dock {
+  border: 1px solid var(--lg-edge, var(--line)) !important;
+  background: color-mix(in srgb, var(--lg-glass, rgba(255,255,255,.6)) 82%, transparent) !important;
+  -webkit-backdrop-filter: blur(26px) saturate(1.8) !important;
+  backdrop-filter: blur(26px) saturate(1.8) !important;
+  box-shadow: inset 0 0.5px 0 rgba(255,255,255,.55), 0 10px 28px -12px rgba(10,40,80,.35) !important;
+}
+
+
+/* ── 组件组合布局修正（旧 flex 规则针对 .input/.btn，换成 glisse 后补回） ── */
+.mo-folder-control { align-items: center; }
+.mo-folder-control > .lg-input { flex: 1 1 0; min-width: 0; width: auto; }
+.mo-folder-control > .lg-button { flex: 0 0 auto; white-space: nowrap; }
+.mo-picker-mkdir { align-items: center; }
+.mo-picker-mkdir > .lg-input { flex: 1 1 0; min-width: 0; width: auto; }
+.mo-picker-mkdir > .lg-button { flex: 0 0 auto; white-space: nowrap; }
+.mo-command-search { display: flex; align-items: center; gap: 8px; }
+.mo-command-search > .lg-input { flex: 1 1 0; min-width: 0; }
+.mo-quick-search-field > .lg-input { flex: 1 1 0; min-width: 0; }
+.mo-quick-search-field > .lg-button { flex: 0 0 auto; white-space: nowrap; }
+.search-box { display: flex; align-items: center; gap: 8px; }
+.search-box > .lg-input { flex: 1 1 0; min-width: 0; }
+.mo-color-control > .lg-input { flex: 1 1 0; min-width: 0; }
+.mo-range-control { display: flex; align-items: center; gap: 10px; }
+.mo-range-control > .lg-slider, .mo-range-control > .lg-input { flex: 1 1 0; min-width: 0; }
+.mo-empty-block .lg-button, .panel-head .lg-button, .mo-toolbar-row .lg-button { flex: 0 0 auto; white-space: nowrap; }
+
+/* 侧栏导航：glisse Button 的玻璃/填充样式 + 旧布局（宽度/间距） */
+.lg-button.sidebar-link { width: 100%; justify-content: flex-start; gap: 10px; height: 40px; padding: 0 12px; border-radius: 13px; font-size: 13px; font-weight: 600; }
+.lg-button.sidebar-link.is-active { color: #fff; }
+.lg-button.sidebar-link .sidebar-link-count { margin-left: auto; }
+/* 页签条里的激活页签保持清晰的强调色 */
+.lg-button.workspace-tab-main.is-active, .lg-button.workspace-tab-main[aria-current="page"] { color: #fff; background-color: var(--lg-fill, var(--accent)); }
+
+/* 移动端/小屏按钮文字换行保护 */
+@media (max-width: 760px) {
+  .mo-folder-control > .lg-button { width: 100%; }
+}
+
+
+/* ── 选中态高亮：旧 .is-active / aria-pressed / aria-current 在 glisse 按钮上恢复可见反馈 ── */
+.lg-button.is-active:not(.sidebar-link):not(.workspace-tab-main),
+.lg-button[aria-pressed="true"]:not(.workspace-tab-main):not(.sidebar-link):not(.sidebar-collapse):not(.sidebar-mobile-close),
+.lg-button[aria-current="page"]:not(.workspace-tab-main):not(.workspace-tab-close):not(.sidebar-link) {
+  background-color: color-mix(in srgb, var(--lg-fill, var(--accent, #126bdc)) 20%, var(--lg-glass, rgba(255, 255, 255, .6)));
+  color: var(--lg-foreground, var(--text));
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--lg-fill, var(--accent, #126bdc)) 62%, transparent), 0 1px 3px var(--lg-drop, rgba(0, 0, 0, .06));
+}
+.lg-button.mo-theme-card.is-active {
+  box-shadow: inset 0 0 0 2px var(--lg-fill, var(--accent, #126bdc)), 0 4px 14px -8px rgba(10, 50, 100, .35);
+}
+.lg-button.mo-settings-tab.is-active { font-weight: 700; }
+.lg-button.mo-filter-pill.is-active, .lg-button.segmented-item.is-active { font-weight: 700; }
+/* 顶部弹出的外观选择 */
+.lg-button.app-mode-option, .lg-button.app-theme-option { justify-content: center; }
+.lg-button.app-theme-option.is-active, .lg-button.app-mode-option.is-active { box-shadow: inset 0 0 0 1.5px var(--lg-fill, var(--accent)); }
+
+/* 高亮当前激活的命令项（键盘选择） */
+.lg-button.mo-command-item.is-active { background-color: color-mix(in srgb, var(--lg-fill, var(--accent)) 20%, var(--lg-glass, #fff)); }
+
+
+/* ── glisse Modal 内的命令面板：占满卡片宽度、内部纵向滚动、不出现横向滚动条 ── */
+.mo-command-gmodal .lg-modal-body {
+  padding: 68px 0 0 !important;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.mo-command-gmodal .mo-command {
+  width: 100% !important;
+  max-width: 100%;
+  padding: 0 !important;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.mo-command-gmodal .mo-command-search { padding: 14px 16px; flex: none; }
+.mo-command-gmodal .mo-command-search > .lg-input { flex: 1 1 0; min-width: 0; }
+.mo-command-gmodal .mo-command-search > .icon-btn { flex: 0 0 auto; }
+.mo-command-gmodal .mo-command-list {
+  max-height: min(380px, 52vh);
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 8px;
+  flex: 1 1 auto;
+}
+.mo-command-gmodal .mo-command-item {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  width: 100%;
+  height: auto;
+  min-height: 48px;
+  padding: 8px 12px;
+  text-align: left;
+  white-space: normal;
+}
+.mo-command-gmodal .mo-command-copy {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.3;
+}
+.mo-command-gmodal .mo-command-copy strong, .mo-command-gmodal .mo-command-copy small { text-align: left; }
+.mo-command-gmodal .mo-command-icon { flex: 0 0 auto; }
+.mo-command-gmodal .mo-command-foot { display: flex; justify-content: space-between; gap: 12px; padding: 8px 16px; flex: none; }

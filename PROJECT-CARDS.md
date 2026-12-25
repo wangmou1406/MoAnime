@@ -1,4 +1,4 @@
-<!-- deep-ptc:project-cards v1 next=R5,F158,Q1,T7 -->
+<!-- deep-ptc:project-cards v1 next=R5,F161,Q1,T8 -->
 # Project cards
 
 > Maintained by Deep PTC in DeepSeek Harness: edit in a Deep PTC conversation, view 特点卡片 / Project cards.
@@ -76,7 +76,7 @@
 
 
 ## Implemented features / 已实现功能
-<!-- card id=features kind=features rev=4 updated=2026-12-25T15:00:06.249Z -->
+<!-- card id=features kind=features rev=5 updated=2026-12-25T16:16:09.974Z -->
 
 - **F143** 视频播放器完整化（3.3.0）：新增 source/static/js/app/media.js（MoPlayer/MoDanmaku）与 player.css，两个播放器弹窗改自绘控制条；支持快捷键（空格/←→/JL/↑↓/M/F/P/N/C/D/<>）、0.5–2x 倍速、hls.js 清晰度、断点续播（localStorage，门槛按片长）、5 秒连播倒计时、弹幕画布（XML/ASS/JSON，滚动/顶/底、字号、透明度）、字幕 WebVTT（srt/ass/ssa 服务端转换）、画中画与全屏。保留 #preview-video/#player-mask 等 DOM 钩子。实测：本地 30s 片播放/拖动/字幕/弹幕 7815 像素/全屏 #local-player-shell/续播 12s/两集连播通过。
 - **F144** 音频播放器与本地媒体接口（3.3.0）：audio.js 的 MoAudio 提供常驻播放条（封面/进度/音量/上一首下一首/顺序·单曲·随机）、队列面板、本地音乐列表与 MediaSession；music.js 改为搜索→入队→播放。新增 core/media.py 与 web/routes/media.py：/api/media/stream（Range 206）、/subtitles、/subtitle（转 VTT）、/danmaku、/lyric、/cover、/api/music/library，路径限制在下载/音乐目录。实测：本地 mp3 播放与拖动、音量 0.35、队列高亮、看视频时自动暂停并隐藏。
@@ -93,10 +93,13 @@
 - **F155** 3.4.2 下载断点续传：download_engine 新增 _ResumeHTTPDownloader（<target>.part + <target>.resume.json；Range + If-Range(ETag/Last-Modified)；206 校验 Content-Range 起点/总长追加；200 服务器不支持/资源变化时丢弃旧断点从头；416 清断点；暂停/中断保留断点，完成校验总长后 os.replace 原子替换；cancel 清理）；_probe 增加 etag/last_modified/accept_ranges；_run_direct 默认 resume 内核；config.DEFAULT_SETTINGS.downloader 改 resume，旧 settings 的 pySmartDL 首次通过 resume_downloader_v342 标记一次性迁移，仍可在设置选择 pySmartDL（多线程、不跨进程续传）；settingGroups 选项/hint 更新。m3u8/磁力不支持跨进程续传（文档写明）。test_resume.py 21 项通过。
 - **F156** 3.4.2 下载进度持久化与恢复：tasks 表新增 resume_bytes（schema + _migrate + _TASK_FIELDS）；_on_control_event socket 每次广播、SQLite 写入按 0.5s 或状态/消息/错误/save_path/retries 变化立即写；resume_pending 恢复 control 的 progress/total_bytes/done_bytes/resume_bytes/save_path 并设消息；start() 将 running→queued 消息改为将从断点续传；clean_orphan_files 保留带有效 .resume.json 的 *.part（超 temp_keep_days 才清）。test_download_resume.py 16 项通过。真实 Flask E2E：2MB 限速 Range 源下到 25%（done=524288）job_kill，重启后 /api/tasks 显示 running 25% done=524288 resume_bytes=524288、消息「从断点继续下载（已下 512.0 KB）」；源收到 bytes=524288-；completed 100% 2,097,152B SHA 与源一致，.part/.resume.json 清理。
 - **F157** 3.4.2 发布：版本同步 config.py/README/desktop/docker/package 到 3.4.2；CHANGELOG 3.4.2；CI 新增 test_server_state.py / test_resume.py / test_download_resume.py 步骤（需 git add -f，tools/ 被忽略）；CI run 51802503135（远端 commit 76d7ef60）ubuntu/windows/仓库卫生全 success；selftest 43/0；typecheck/build/check_frontend ✓（index-GS7CnQkF.js 415030B）。tag v3.4.2 annotated 1fc2e4fe…→76d7ef60；Release https://github.com/wangmou1406/MoAnime/releases/tag/v3.4.2 附件 MoAnime-3.4.2-Setup.exe 132,921,656 B sha256 63010FA1…、MoAnime-3.4.2-Python.zip 5,019,163 B sha256 FB1DED8F…；ghcr.io/wangmou1406/moanime:3.4.2 digest sha256:cd0cb901… 公开推送，匿名 docker manifest inspect 成功，容器 healthy、/api/meta=3.4.2。git push 首次因网络 reset 失败，改用 GitHub Git Data API 推送（tree 0d29ff2e 与本地 f4df414 一致），随后 fetch 对齐本地 main。
+- **F158** 3.4.3 glisse 液态玻璃全站重构：source/webui 新增依赖 glisse@1.0.2（React 19 实测兼容）；新增 src/components/glisse.tsx 适配层（GButton 映射旧 btn-primary/danger/size→glisse Button filled/destructive/glass；GInput 兼容受控 value+onChange 并映射 range→Slider、checkbox/radio/color/file 原生回退；GSelect 解析 option 子元素→glisse Select；GlassPanel 保留旧 panel class 用 glisse Glass 渲染）。全站 171 个 button、37 个 input、5 个 select、35 个 panel 批量迁移；components/ui.tsx 的 Button/IconButton/Segmented/Switch/Meter 改用 glisse；shell 的 Sidebar/Topbar/WorkspaceTabs/Toast 用 GlassPanel，侧栏导航改 glisse Button（激活 variant=filled）；共享 Modal 改 glisse Modal（保留 open/onClose/title/description/footer/size/busy/hideClose），CommandPalette 改 glisse Modal；SettingsPage/SourcesPage 开关改 glisse Switch。
+- **F159** 3.4.3 glisse 主题桥接/样式：新增 source/webui/src/styles/glisse.css；--lg-* 映射清岚 --accent/--text/--panel/--line/--danger 等变量；MoApp 设置 body[data-theme=resolvedMode] 驱动 glisse 亮暗；ambient-bg 加 data-glisse-backdrop；blur 9px/saturate 1.85；13 个旧 CSS 文件包进 @layer legacy 让 glisse 无层级样式接管视觉；补回目录字段/命令面板可伸缩布局、.lg-glass.panel 边框清理、is-active/aria-pressed/aria-current 选中态高亮、命令面板标题栏 68px 留白修复。
+- **F160** 3.4.3 验证与预览：typecheck/build/check_frontend 通过（JS assets/index-CctuTjkC.js 596,080 B，CSS assets/index-BCtZ_DZR.css）；浏览器实测概览/检索/动漫源/任务/媒体库/音乐/设置/日志 8 页正常；桌面 1912、1256 与移动 375 iframe 无横向溢出；计算样式确认 .lg-glass 有 data-rim/base64 折射边、backdrop-filter 与玻璃背景；主题卡 mica↔glass 服务端同步、Switch/Input/Select/checkbox、路径选择器确认更新字段、命令面板过滤+Enter 跳转任务页均通过；selftest 43/0、server_state 18、resume 21、download_resume 16、updater_paths 22 全通过；预览截图存 .ui-shots/；隔离预览服务 http://127.0.0.1:8905（TEMP 数据目录）；用户确认预览后发 3.4.3。
 
 
 ## Completed tasks / 已完成任务
-<!-- card id=tasks kind=tasks rev=6 updated=2026-12-25T14:33:36.310Z -->
+<!-- card id=tasks kind=tasks rev=7 updated=2026-12-25T15:00:18.256Z -->
 
 - **T1** [done] 视频播放器做到完整版：自绘控制条、快捷键、倍速、音量与播放进度记忆、断点续播、自动连播下一集、弹幕画面渲染、字幕（.sr — 完整视频/音频播放器、3.3.0 发布与 Docker 安装脚本已交付；CI 双平台通过，tag v3.3.0 已推送。 (12/13)
 - **T2** [done] 构建 3.3.0 的 Docker 镜像并推送到 ghcr.io/wangmou1406/moanime:3.3.0。 — 3.3.0 镜像已推送 ghcr 并通过容器健康检查；GitHub Release v3.3.0 已发布两个安装包附件。 (12/13)
@@ -104,3 +107,4 @@
 - **T4** [done] 完整采用清岚 II v1.3.1 模板的 React 19 + Vite + TypeScript 技术栈，重做 MoA — 3.4.0：用清岚 II 模板 React 19 + Vite 重做整个 WebUI，浏览器全流程验证通过，CI 双平台绿，Release 与 GHCR 镜像已发布。 (12/18)
 - **T5** [done] 补写项目 features 卡片：追加 3.4.0 WebUI 重做与发布的两条记录（F146、F147），并提交归档产 — 3.4.0 项目卡片记录已补写并推送（F146/F147，main=4976633）。 (12/18)
 - **T6** [done] 添加每个种类媒体的选择路径功能：番剧 / 电影 / 电视剧 / 音乐 四类各有独立目录设置，并提供类似截图的目录选择弹窗 — 3.4.1 已实现并全套发布：四类媒体目录选择/排除文件夹/应用内更新/间距优化；CI 全绿，tag/Release/Setup.exe/便携 zip/Docker 均已验证。 (12/25)
+- **T7** [done] 将主题/界面个性化（主题家族、明暗、密度、强调色、配色、背景、自定义 CSS 等全部个性化项）保存到服务端，多端共享并实 — 3.4.2 已实现并全套发布：全部界面/播放/搜索状态服务端化（多端实时同步 + 旧 localStorage 自动迁移）、下载进度落库与断点续传；CI 全绿，tag/Release/Setup.exe/便携 zip/Docker 均已验证。 (12/25)

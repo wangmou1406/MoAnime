@@ -1,3 +1,4 @@
+import { GButton, GlassPanel } from '../components/glisse';
 import { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, DownloadCloud, LoaderCircle, RefreshCw, ShieldCheck } from 'lucide-react';
 import { api } from './api';
@@ -67,15 +68,15 @@ export function UpdatePanel() {
   const downloaded = dl?.status === 'completed';
 
   return (
-    <section className="panel mo-settings-group mo-update-card">
+    <GlassPanel className="panel mo-settings-group mo-update-card">
       <div className="panel-head">
         <div>
           <div className="panel-title">软件更新</div>
           <div className="panel-sub">当前版本 v{current} · 从 GitHub Releases 检查最新版本</div>
         </div>
-        <button type="button" className="btn btn-secondary btn-sm" disabled={checking} onClick={() => void check(true)}>
+        <GButton type="button" className="btn btn-secondary btn-sm" disabled={checking} onClick={() => void check(true)}>
           {checking ? <LoaderCircle size={14} className="spin" /> : <RefreshCw size={14} />} 检查更新
-        </button>
+        </GButton>
       </div>
 
       {error && <div className="mo-error-box">{error}</div>}
@@ -100,9 +101,9 @@ export function UpdatePanel() {
             <>
               <div className="mo-update-download">
                 {!dl && (
-                  <button type="button" className="btn btn-primary btn-sm" onClick={() => void startDownload()}>
+                  <GButton type="button" className="btn btn-primary btn-sm" onClick={() => void startDownload()}>
                     <DownloadCloud size={14} /> 下载并安装更新（{info.installer ? mb(info.installer.size) : ''}）
-                  </button>
+                  </GButton>
                 )}
                 {downloading && (
                   <div className="mo-update-progress">
@@ -111,14 +112,14 @@ export function UpdatePanel() {
                   </div>
                 )}
                 {dl?.status === 'failed' && (
-                  <div className="mo-error-box">下载失败：{dl.error || '未知错误'} <button type="button" className="link-btn" onClick={() => void startDownload()}>重试</button></div>
+                  <div className="mo-error-box">下载失败：{dl.error || '未知错误'} <GButton type="button" className="link-btn" onClick={() => void startDownload()}>重试</GButton></div>
                 )}
                 {downloaded && (
                   <div className="mo-update-downloaded">
                     <span className="mo-update-okline"><ShieldCheck size={15} /> 安装包已下载并校验（{dl?.sha256?.slice(0, 20)}…）</span>
-                    <button type="button" className="btn btn-primary btn-sm" disabled={installing} onClick={() => void install()}>
+                    <GButton type="button" className="btn btn-primary btn-sm" disabled={installing} onClick={() => void install()}>
                       {installing ? <LoaderCircle size={14} className="spin" /> : <DownloadCloud size={14} />} 运行安装程序
-                    </button>
+                    </GButton>
                   </div>
                 )}
               </div>
@@ -133,6 +134,6 @@ export function UpdatePanel() {
           )}
         </div>
       )}
-    </section>
+    </GlassPanel>
   );
 }

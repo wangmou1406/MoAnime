@@ -1,3 +1,4 @@
+import { GButton, GInput, GlassPanel } from '../../components/glisse';
 import { useEffect, useMemo, useState } from 'react';
 import { Activity, ArrowRight, Database, FolderOpen, HardDrive, ListChecks, Music2, RadioTower, Search, Wifi } from 'lucide-react';
 import { PageHeader } from '../../components/PageHeader';
@@ -47,46 +48,46 @@ export function OverviewPage() {
           </div>
           <div className="mo-quick-search-field">
             <Search size={18} aria-hidden="true" />
-            <input value={keyword} onChange={(e) => setKeyword(e.target.value)} placeholder="例如：芙莉莲、海贼王、孤独摇滚" aria-label="番剧关键字" />
-            <button type="submit" className="btn btn-primary btn-md">开始检索 <ArrowRight size={16} /></button>
+            <GInput value={keyword} onChange={(e) => setKeyword(e.target.value)} placeholder="例如：芙莉莲、海贼王、孤独摇滚" aria-label="番剧关键字" />
+            <GButton type="submit" className="btn btn-primary btn-md">开始检索 <ArrowRight size={16} /></GButton>
           </div>
         </form>
         {history.length > 0 && (
           <div className="mo-quick-history">
             <span>最近搜索</span>
             {history.slice(0, 6).map((h) => (
-              <button key={h.id ?? h.keyword} type="button" className="chip" onClick={() => { setServerState('search.pending', h.keyword); window.location.hash = '#/search'; }}>{h.keyword}</button>
+              <GButton key={h.id ?? h.keyword} type="button" className="chip" onClick={() => { setServerState('search.pending', h.keyword); window.location.hash = '#/search'; }}>{h.keyword}</GButton>
             ))}
           </div>
         )}
       </section>
 
       <section className="metric-grid" aria-label="关键指标">
-        <article className="panel metric-card">
+        <GlassPanel className="panel metric-card">
           <div className="metric-head"><span>下载任务</span><span className="metric-glyph"><ListChecks size={16} /></span></div>
           <div className="metric-value"><AnimatedNumber value={taskStats.running || 0} /><span className="metric-denom"> 进行中</span></div>
           <div className="metric-foot"><span className="metric-meta">排队 {taskStats.queued || 0} · 完成 {taskStats.completed || 0} · 失败 {taskStats.failed || 0}</span></div>
           <div className="metric-foot"><span className="metric-meta">当前速度 {speedText(taskStats.speed)}</span></div>
-        </article>
-        <article className="panel metric-card">
+        </GlassPanel>
+        <GlassPanel className="panel metric-card">
           <div className="metric-head"><span>番剧库</span><span className="metric-glyph"><FolderOpen size={16} /></span></div>
           <div className="metric-value"><AnimatedNumber value={library?.items.length || 0} /><span className="metric-denom"> 部</span></div>
           <div className="metric-foot"><span className="metric-meta">{episodes} 集 · {gb(library?.total_size)}</span></div>
-        </article>
-        <article className="panel metric-card">
+        </GlassPanel>
+        <GlassPanel className="panel metric-card">
           <div className="metric-head"><span>动漫源</span><span className="metric-glyph"><RadioTower size={16} /></span></div>
           <div className="metric-value"><AnimatedNumber value={enabledSources} /><span className="metric-denom"> / {totalSources} 启用</span></div>
           <div className="metric-foot"><span className="metric-meta">{sources.filter((s) => s.last_error).length} 个源最近有错误</span></div>
-        </article>
-        <article className="panel metric-card">
+        </GlassPanel>
+        <GlassPanel className="panel metric-card">
           <div className="metric-head"><span>本地音乐</span><span className="metric-glyph"><Music2 size={16} /></span></div>
           <div className="metric-value"><AnimatedNumber value={musicLibrary?.total || 0} /><span className="metric-denom"> 首</span></div>
           <div className="metric-foot"><span className="metric-meta">{musicLibrary?.root ? '已扫描音乐目录' : '去音乐页下载'}</span></div>
-        </article>
+        </GlassPanel>
       </section>
 
       <div className="mo-overview-grid">
-        <section className="panel mo-overview-card">
+        <GlassPanel className="panel mo-overview-card">
           <div className="panel-head">
             <div><div className="panel-title">最近任务</div><div className="panel-sub">按创建时间倒序 · 实时更新</div></div>
             <a className="link-btn" href="#/tasks">全部任务 <ArrowRight size={13} /></a>
@@ -104,18 +105,18 @@ export function OverviewPage() {
               ))}
             </div>
           )}
-        </section>
+        </GlassPanel>
 
         <div className="mo-overview-side">
-          <section className="panel mo-overview-card">
+          <GlassPanel className="panel mo-overview-card">
             <div className="panel-head"><div><div className="panel-title">磁盘与运行</div><div className="panel-sub">{stats?.download_dir || ''}</div></div></div>
             <div className="mo-disk-row"><HardDrive size={16} /><span>已用 {gb(disk.used)} / {gb(disk.total)}</span><strong>{usedPct}%</strong></div>
             <div className="mo-meter" aria-hidden="true"><i style={{ transform: 'scaleX(' + Math.max(0.01, usedPct / 100) + ')' }} /></div>
             <div className="mo-meta-row"><span><Wifi size={13} /> {connected ? 'Socket.IO 实时连接' : '轮询模式'}</span><span><Activity size={13} /> 运行 {Math.floor(Number(stats?.uptime || 0) / 60)} 分钟</span></div>
             <div className="mo-meta-row"><span><Database size={13} /> ffmpeg {stats?.ffmpeg ? '可用' : '未就绪'}</span><span>Python {meta?.python || ''}</span></div>
-          </section>
+          </GlassPanel>
 
-          <section className="panel mo-overview-card">
+          <GlassPanel className="panel mo-overview-card">
             <div className="panel-head"><div><div className="panel-title">快捷入口</div><div className="panel-sub">常用操作</div></div></div>
             <div className="mo-shortcuts">
               {(['search', 'tasks', 'library', 'music', 'sources', 'settings'] as const).map((id) => (
@@ -124,7 +125,7 @@ export function OverviewPage() {
                 </a>
               ))}
             </div>
-          </section>
+          </GlassPanel>
         </div>
       </div>
     </>

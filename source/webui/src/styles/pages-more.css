@@ -1,3 +1,4 @@
+@layer legacy {
 /* ── Logs ──────────────────────────────────────────────────────────── */
 .logs-panel { padding-bottom: 15px; }
 .log-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 9px; }
@@ -241,3 +242,4 @@ html[data-theme="mica"] .demo-choice-icon, html[data-theme="mica"] .identity-ico
 .notfound-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 19px; }
 .notfound-hint { display: block; margin-top: 18px; color: var(--text-3); font-size: 11px; }
 .notfound-hint code { padding: 2px 5px; border-radius: 4px; background: var(--code-bg); font-family: var(--font-mono); font-size: 10.5px; }
+}

@@ -1,3 +1,4 @@
+@layer legacy {
 /* Compact theme dock before the nav collapses */
 @media (max-width: 1360px) {
   .theme-option span { display: none; }
@@ -310,4 +311,5 @@
   .icon-btn { width: 38px; height: 38px; }
   .segmented-item { min-height: 34px; }
   .nav-link { min-height: 40px; }
+}
 }

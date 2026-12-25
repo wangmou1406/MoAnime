@@ -1,3 +1,4 @@
+@layer legacy {
 /* ── Confirm dialog ────────────────────────────────────────────────── */
 .confirm-copy { color: var(--text-2); font-size: 13px; line-height: 1.7; }
 .confirm-note { margin-top: 12px; padding: 9px 11px; border: 1px solid var(--line); border-radius: 8px; background: var(--neutral-bg); color: var(--text-3); font-size: 11.5px; line-height: 1.55; }
@@ -135,3 +136,5 @@ html[data-theme="mica"] .command-item { border-radius: 5px; }
 .command-foot > span { display: inline-flex; align-items: center; gap: 4px; }
 .command-foot-note { margin-left: auto; }
 .command-foot .kbd svg { width: 11px; height: 11px; }
+
+}

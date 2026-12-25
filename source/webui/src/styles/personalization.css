@@ -1,3 +1,4 @@
+@layer legacy {
 /* ── Classic PCL layout & ambient background ───────────────────────── */
 html[data-theme="classic"] .topbar-shell { padding: 0; }
 html[data-theme="classic"] .topbar {
@@ -213,4 +214,5 @@ html[data-theme="mica"] .advanced-details, html[data-theme="classic"] .advanced-
   .bg-thumb { height: 55px; }
   .tuner-hint { font-size: 10px; }
   .theme-choice-grid { grid-template-columns: 1fr !important; }
+}
 }

@@ -1,3 +1,4 @@
+@layer legacy {
 /* ── Shared page bits ──────────────────────────────────────────────── */
 .link-btn { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: transparent; color: var(--accent); font-size: 12px; font-weight: 650; white-space: nowrap; cursor: pointer; }
 .link-btn:hover:not(:disabled) { text-decoration: underline; text-underline-offset: 3px; }
@@ -218,3 +219,5 @@ html[data-theme="mica"] .deployment-mobile-card { border-radius: 6px; }
 .volume-capacity .meter-head { margin-bottom: 4px; font-size: 10.5px; }
 .volume-capacity .meter-head span:last-child { color: var(--text-3); }
 .protected-action { display: inline-flex; align-items: center; gap: 3px; color: var(--text-3); font-size: 10.5px; }
+
+}

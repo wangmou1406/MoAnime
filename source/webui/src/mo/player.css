@@ -1,3 +1,4 @@
+@layer legacy {
 /* MoAnime React 播放器 / 音频条 —— 默认暗色播放器，不跟随页面浅色主题 */
 .mo-vp-layer {
   position: fixed; inset: 0; z-index: 2000; display: flex; align-items: center; justify-content: center;
@@ -121,3 +122,5 @@
 .mo-aq-x:hover { color: var(--danger, #e06b6b); }
 .mo-audio-mini { display: none; }
 body:has(.mo-audio-dock) .app-footer { padding-bottom: 70px; }
+
+}

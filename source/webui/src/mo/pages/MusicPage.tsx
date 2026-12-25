@@ -1,3 +1,4 @@
+import { GButton, GInput, GlassPanel } from '../../components/glisse';
 import { useEffect, useMemo, useState } from 'react';
 import { Download, Headphones, ListPlus, LoaderCircle, Music2, Play, RefreshCw, Search, Trash2 } from 'lucide-react';
 import { PageHeader } from '../../components/PageHeader';
@@ -71,14 +72,14 @@ export function MusicPage() {
     <>
       <PageHeader kicker="媒体" title="音乐" description="在线搜索与试听、下载歌曲；本地音乐与播放队列常驻底部播放条"
         actions={<>
-          <button type="button" className="btn btn-secondary btn-sm" onClick={() => { void loadMusicLibrary(); toast('已刷新本地音乐', undefined, 'info'); }}><RefreshCw size={15} /> 刷新本地</button>
-          <button type="button" className="btn btn-secondary btn-sm" onClick={queueAll}><ListPlus size={15} /> 本地全部入队</button>
+          <GButton type="button" className="btn btn-secondary btn-sm" onClick={() => { void loadMusicLibrary(); toast('已刷新本地音乐', undefined, 'info'); }}><RefreshCw size={15} /> 刷新本地</GButton>
+          <GButton type="button" className="btn btn-secondary btn-sm" onClick={queueAll}><ListPlus size={15} /> 本地全部入队</GButton>
         </>} />
 
-      <section className="panel mo-music-search">
+      <GlassPanel className="panel mo-music-search">
         <form className="mo-search-form" onSubmit={(e) => { e.preventDefault(); void search(); }}>
-          <div className="mo-search-input"><Search size={18} /><input value={keyword} onChange={(e) => setKeyword(e.target.value)} placeholder="搜索歌曲、歌手…" aria-label="搜索音乐" /></div>
-          <button type="submit" className="btn btn-primary btn-md" disabled={searching}>{searching ? <LoaderCircle size={16} className="spin" /> : <Search size={16} />} 搜索</button>
+          <div className="mo-search-input"><Search size={18} /><GInput value={keyword} onChange={(e) => setKeyword(e.target.value)} placeholder="搜索歌曲、歌手…" aria-label="搜索音乐" /></div>
+          <GButton type="submit" className="btn btn-primary btn-md" disabled={searching}>{searching ? <LoaderCircle size={16} className="spin" /> : <Search size={16} />} 搜索</GButton>
         </form>
         {searched && !searching && (
           <div className="mo-music-results">
@@ -87,22 +88,22 @@ export function MusicPage() {
               const isCurrent = audio.current?.id === trackFromSong(song).id;
               return (
                 <div key={song.song_id || i} className={cn('mo-song-row', isCurrent && 'is-current')}>
-                  <button type="button" className="mo-song-play" onClick={() => playSong(song, i)} aria-label={'播放 ' + song.name}>
+                  <GButton type="button" className="mo-song-play" onClick={() => playSong(song, i)} aria-label={'播放 ' + song.name}>
                     {isCurrent && audio.playing ? <Music2 size={16} /> : <Play size={16} />}
-                  </button>
+                  </GButton>
                   <span className="mo-song-title"><strong>{song.name}</strong><small>{song.artist || '未知歌手'}{song.album ? ' · ' + song.album : ''}</small></span>
                   {song.duration ? <span className="text-dim">{durText(song.duration)}</span> : null}
-                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => playSong(song, i)}><Headphones size={14} /> 试听</button>
-                  <button type="button" className="btn btn-primary btn-sm" disabled={downloading === String(song.song_id)} onClick={() => void download(song)}><Download size={14} /> 下载</button>
+                  <GButton type="button" className="btn btn-secondary btn-sm" onClick={() => playSong(song, i)}><Headphones size={14} /> 试听</GButton>
+                  <GButton type="button" className="btn btn-primary btn-sm" disabled={downloading === String(song.song_id)} onClick={() => void download(song)}><Download size={14} /> 下载</GButton>
                 </div>
               );
             })}
           </div>
         )}
-      </section>
+      </GlassPanel>
 
       <div className="mo-music-grid">
-        <section className="panel mo-music-card">
+        <GlassPanel className="panel mo-music-card">
           <div className="panel-head"><div><div className="panel-title">本地音乐</div><div className="panel-sub">{musicLibrary?.root || '音乐目录'} · {musicLibrary?.total ?? 0} 首</div></div></div>
           {localTracks.length === 0 && <div className="mo-empty-line">还没有本地音乐。搜索后点击「下载」保存到音乐目录。</div>}
           <div className="mo-local-list">
@@ -110,21 +111,21 @@ export function MusicPage() {
               const item = musicLibrary?.items[i];
               const isCurrent = audio.current?.id === track.id;
               return (
-                <button key={track.id} type="button" className={cn('mo-local-row', isCurrent && 'is-current')} onClick={() => playLocal(i)}>
+                <GButton key={track.id} type="button" className={cn('mo-local-row', isCurrent && 'is-current')} onClick={() => playLocal(i)}>
                   <span className="mo-local-cover">{item?.cover ? <img src={item.cover} alt="" /> : <Music2 size={16} />}</span>
                   <span className="mo-local-main"><strong>{track.name}</strong><small>{track.artist || '未知歌手'}</small></span>
                   {item?.has_lyric && <span className="badge badge-good">歌词</span>}
                   <span className="text-dim">{sizeText(item?.size)}</span>
                   {isCurrent && audio.playing ? <Music2 size={15} /> : <Play size={15} />}
-                </button>
+                </GButton>
               );
             })}
           </div>
-        </section>
+        </GlassPanel>
 
-        <section className="panel mo-music-card">
+        <GlassPanel className="panel mo-music-card">
           <div className="panel-head"><div><div className="panel-title">音乐下载任务</div><div className="panel-sub">{musicTasks.length} 条</div></div>
-            <button type="button" className="btn btn-secondary btn-sm" onClick={() => void clearTasks()}><Trash2 size={14} /> 清空已完成</button></div>
+            <GButton type="button" className="btn btn-secondary btn-sm" onClick={() => void clearTasks()}><Trash2 size={14} /> 清空已完成</GButton></div>
           {musicTasks.length === 0 && <div className="mo-empty-line">还没有音乐下载任务。</div>}
           <div className="mo-music-tasks">
             {musicTasks.map((t) => (
@@ -135,7 +136,7 @@ export function MusicPage() {
               </div>
             ))}
           </div>
-        </section>
+        </GlassPanel>
       </div>
     </>
   );

@@ -1,3 +1,4 @@
+import { GButton, GInput } from '../components/glisse';
 import {
   createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode,
 } from 'react';
@@ -346,36 +347,36 @@ function AudioDock({ queueOpen, setQueueOpen }: { queueOpen: boolean; setQueueOp
         <span className="mo-ad-cover">{cur.cover ? <img src={cur.cover} alt="" /> : <Music2 size={18} />}</span>
         <span className="mo-ad-info"><strong>{cur.name}</strong><small>{cur.artist || '未知歌手'}</small></span>
         <span className="mo-ad-time">{timeText(a.time)}</span>
-        <input
+        <GInput
           className="mo-ad-seek" type="range" min={0} max={1000} value={Math.round(pct * 1000)} aria-label="音频进度"
           style={{ background: 'linear-gradient(to right, var(--accent) ' + (pct * 100) + '%, var(--line) ' + (pct * 100) + '%)' }}
           onChange={(e) => { if (a.duration > 0) a.seek((Number(e.target.value) / 1000) * a.duration); }}
         />
         <span className="mo-ad-time">{timeText(a.duration)}</span>
-        <button type="button" className="mo-ad-btn" onClick={a.prev} aria-label="上一首"><SkipBack size={16} /></button>
-        <button type="button" className="mo-ad-btn play" onClick={a.toggle} aria-label={a.playing ? '暂停' : '播放'}>{a.playing ? <Pause size={16} /> : <Play size={16} />}</button>
-        <button type="button" className="mo-ad-btn" onClick={() => a.next(false)} aria-label="下一首"><SkipForward size={16} /></button>
-        <button type="button" className="mo-ad-btn" onClick={a.cycleMode} title={modeLabel} aria-label={modeLabel}>{modeIcon}</button>
-        <button type="button" className="mo-ad-btn" onClick={a.toggleMute} aria-label="静音">{a.muted || a.volume === 0 ? <VolumeX size={16} /> : <Volume2 size={16} />}</button>
-        <input className="mo-ad-vol" type="range" min={0} max={100} value={Math.round((a.muted ? 0 : a.volume) * 100)} aria-label="音量" onChange={(e) => a.setVolume(Number(e.target.value) / 100)} />
-        <button type="button" className="mo-ad-btn" onClick={() => setQueueOpen(!queueOpen)} aria-label="播放队列"><ListMusic size={16} /><span className="mo-ad-count">{a.queue.length}</span></button>
-        <button type="button" className="mo-ad-btn" onClick={a.stop} aria-label="停止"><X size={16} /></button>
+        <GButton type="button" className="mo-ad-btn" onClick={a.prev} aria-label="上一首"><SkipBack size={16} /></GButton>
+        <GButton type="button" className="mo-ad-btn play" onClick={a.toggle} aria-label={a.playing ? '暂停' : '播放'}>{a.playing ? <Pause size={16} /> : <Play size={16} />}</GButton>
+        <GButton type="button" className="mo-ad-btn" onClick={() => a.next(false)} aria-label="下一首"><SkipForward size={16} /></GButton>
+        <GButton type="button" className="mo-ad-btn" onClick={a.cycleMode} title={modeLabel} aria-label={modeLabel}>{modeIcon}</GButton>
+        <GButton type="button" className="mo-ad-btn" onClick={a.toggleMute} aria-label="静音">{a.muted || a.volume === 0 ? <VolumeX size={16} /> : <Volume2 size={16} />}</GButton>
+        <GInput className="mo-ad-vol" type="range" min={0} max={100} value={Math.round((a.muted ? 0 : a.volume) * 100)} aria-label="音量" onChange={(e) => a.setVolume(Number(e.target.value) / 100)} />
+        <GButton type="button" className="mo-ad-btn" onClick={() => setQueueOpen(!queueOpen)} aria-label="播放队列"><ListMusic size={16} /><span className="mo-ad-count">{a.queue.length}</span></GButton>
+        <GButton type="button" className="mo-ad-btn" onClick={a.stop} aria-label="停止"><X size={16} /></GButton>
       </div>
       {queueOpen && (
         <div className="mo-audio-queue" role="dialog" aria-label="播放队列">
-          <div className="mo-aq-head"><ListMusic size={15} /> 播放队列 <span>{a.queue.length}</span><span className="grow" /><button type="button" onClick={a.clear}>清空</button><button type="button" onClick={() => setQueueOpen(false)} aria-label="收起"><X size={14} /></button></div>
+          <div className="mo-aq-head"><ListMusic size={15} /> 播放队列 <span>{a.queue.length}</span><span className="grow" /><GButton type="button" onClick={a.clear}>清空</GButton><GButton type="button" onClick={() => setQueueOpen(false)} aria-label="收起"><X size={14} /></GButton></div>
           <div className="mo-aq-list">
             {a.queue.map((t, i) => (
               <div key={t.id + i} className={'mo-aq-row' + (i === a.index ? ' active' : '')} onClick={() => void a.playIndex(i)}>
                 <span className="mo-aq-no">{i === a.index && a.playing ? '♪' : i + 1}</span>
                 <span className="mo-aq-main"><strong>{t.name}</strong><small>{t.artist || ''}{t.kind === 'local' ? ' · 本地' : ''}</small></span>
-                <button type="button" className="mo-aq-x" onClick={(e) => { e.stopPropagation(); a.remove(i); }} aria-label="移出队列"><X size={13} /></button>
+                <GButton type="button" className="mo-aq-x" onClick={(e) => { e.stopPropagation(); a.remove(i); }} aria-label="移出队列"><X size={13} /></GButton>
               </div>
             ))}
           </div>
         </div>
       )}
-      <button type="button" className="mo-audio-mini" onClick={() => setQueueOpen(!queueOpen)} aria-label="展开队列"><ChevronUp size={14} /></button>
+      <GButton type="button" className="mo-audio-mini" onClick={() => setQueueOpen(!queueOpen)} aria-label="展开队列"><ChevronUp size={14} /></GButton>
     </>
   );
 }

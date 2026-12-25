@@ -1,3 +1,4 @@
+@layer legacy {
 /* ─────────────────────────────────────────────────────────────────────
    清岚 II · v1.3.1 — site-wide motion layer (loaded last)
    Keep motion low-cost (transform / opacity / stroke-dashoffset), short,
@@ -213,4 +214,5 @@ html[data-motion="reduced"] *, html[data-motion="reduced"] *::before, html[data-
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition-duration: .001ms !important; transition-delay: 0s !important; scroll-behavior: auto !important; }
+}
 }

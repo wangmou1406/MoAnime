@@ -1,3 +1,4 @@
+import { GButton, GInput, GlassPanel, LGModal } from '../components/glisse';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   Check, ChevronRight, CircleAlert, Clapperboard, Command, Info, LoaderCircle, Menu, Moon, PanelLeftClose,
@@ -36,8 +37,8 @@ export function Sidebar({ page, navigate, mobileOpen, onClose, personalization, 
     <>
       {mobileOpen && <div className="app-nav-scrim" aria-hidden="true" onClick={onClose} />}
       <aside className={cn('app-sidebar', mobileOpen && 'is-mobile-open')} aria-label="侧边导航">
-        <div
-          ref={dialogRef} className="app-sidebar-inner" tabIndex={-1}
+        <GlassPanel
+          ref={dialogRef} className="app-sidebar-inner glisse-chrome" tabIndex={-1}
           role={mobileOpen ? 'dialog' : undefined} aria-modal={mobileOpen ? true : undefined} aria-label={mobileOpen ? '主导航' : undefined}
         >
           <div className="sidebar-top">
@@ -46,14 +47,14 @@ export function Sidebar({ page, navigate, mobileOpen, onClose, personalization, 
               <span className="sidebar-brand-mark"><Clapperboard size={20} /></span>
               <span className="sidebar-brand-copy"><strong>动漫下载机</strong><small>MOANIME CONSOLE</small></span>
             </a>
-            <button type="button" className="icon-btn sidebar-collapse"
+            <GButton type="button" className="icon-btn sidebar-collapse"
               onClick={() => updatePersonalization({ showRail: !personalization.showRail })}
               aria-label={collapsed ? '展开侧栏' : '折叠侧栏'} title={collapsed ? '展开侧栏' : '折叠侧栏'}>
               {collapsed ? <PanelLeftOpen size={18} aria-hidden="true" /> : <PanelLeftClose size={18} aria-hidden="true" />}
-            </button>
-            <button type="button" className="icon-btn sidebar-mobile-close" onClick={onClose} aria-label="关闭主导航">
+            </GButton>
+            <GButton type="button" className="icon-btn sidebar-mobile-close" onClick={onClose} aria-label="关闭主导航">
               <X size={19} aria-hidden="true" />
-            </button>
+            </GButton>
           </div>
 
           <div className="sidebar-workspace" title={meta?.download_dir || ''}>
@@ -72,13 +73,13 @@ export function Sidebar({ page, navigate, mobileOpen, onClose, personalization, 
                   const Icon = NAV_ICONS[id];
                   const active = page === id;
                   return (
-                    <a key={id} href={'#/' + id} className={cn('sidebar-link', active && 'is-active')}
+                    <GButton key={id} type="button" variant={active ? 'filled' : 'glass'} className={cn('sidebar-link', active && 'is-active')}
                        aria-current={active ? 'page' : undefined} title={PAGE_META[id].title}
-                       onClick={(event) => { event.preventDefault(); go(id); }}>
+                       onClick={() => go(id)}>
                       <Icon size={18} aria-hidden="true" />
                       <span className="sidebar-link-label">{PAGE_META[id].label}</span>
                       {counts[id] && <span className="sidebar-link-count">{counts[id]}</span>}
-                    </a>
+                    </GButton>
                   );
                 })}
               </div>
@@ -89,7 +90,7 @@ export function Sidebar({ page, navigate, mobileOpen, onClose, personalization, 
             <span className="sidebar-kbd-hint"><kbd className="kbd">Ctrl</kbd> <kbd className="kbd">K</kbd> 快速跳转</span>
             <span className="sidebar-version">{meta ? 'MoAnime ' + meta.version : ''}</span>
           </div>
-        </div>
+        </GlassPanel>
       </aside>
     </>
   );
@@ -125,62 +126,62 @@ export function Topbar({ page, navigate, onOpenNav, onOpenCommand, theme, setThe
 
   return (
     <header className="app-topbar">
-      <div className="app-topbar-inner">
-        <button type="button" className="app-nav-toggle app-icon-btn" onClick={onOpenNav} aria-label="打开主导航"><Menu size={19} /></button>
+      <GlassPanel className="app-topbar-inner glisse-chrome">
+        <GButton type="button" className="app-nav-toggle app-icon-btn" onClick={onOpenNav} aria-label="打开主导航"><Menu size={19} /></GButton>
         <nav className="app-breadcrumb" aria-label="面包屑">
           <span className="app-breadcrumb-workspace">动漫下载机</span>
           <ChevronRight size={13} aria-hidden="true" />
           <span className="app-breadcrumb-current">{PAGE_META[page].title}</span>
         </nav>
-        <button type="button" className="app-search" onClick={onOpenCommand} aria-label="搜索页面与命令（Ctrl K）">
+        <GButton type="button" className="app-search" onClick={onOpenCommand} aria-label="搜索页面与命令（Ctrl K）">
           <Search size={15} aria-hidden="true" /><span>搜索页面与命令…</span><kbd className="kbd">Ctrl K</kbd>
-        </button>
+        </GButton>
         <div className="app-topbar-actions" ref={ref}>
           <span className="app-conn-badge" title={connected ? '实时连接正常' : '轮询模式'}>
             {connected ? <Wifi size={14} /> : <WifiOff size={14} />}
             <span className="conn-text">{connected ? '实时' : '轮询'}</span>
             {taskStats.running > 0 && <span className="conn-running">{taskStats.running} 下载中</span>}
           </span>
-          <button type="button" className="app-icon-btn app-mode-toggle" onClick={() => setMode(resolvedMode === 'dark' ? 'light' : 'dark')}
+          <GButton type="button" className="app-icon-btn app-mode-toggle" onClick={() => setMode(resolvedMode === 'dark' ? 'light' : 'dark')}
                   aria-label={resolvedMode === 'dark' ? '切换为浅色外观' : '切换为深色外观'}>
             {resolvedMode === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
-          </button>
-          <button type="button" className="app-icon-btn" aria-label="主题与外观" title="主题与外观" onClick={() => setMenu((v) => !v)}>
+          </GButton>
+          <GButton type="button" className="app-icon-btn" aria-label="主题与外观" title="主题与外观" onClick={() => setMenu((v) => !v)}>
             <Palette size={18} />
-          </button>
+          </GButton>
           {menu && (
             <div className="app-popover app-appearance-popover" role="dialog" aria-label="主题与外观">
               <div className="app-popover-head"><strong>主题与外观</strong><span>当前：{THEME_INFO[theme].name}</span></div>
               <div className="app-theme-grid" role="group" aria-label="主题家族">
                 {THEME_ORDER.map((id) => (
-                  <button key={id} type="button" className={cn('app-theme-option', theme === id && 'is-active')}
+                  <GButton key={id} type="button" className={cn('app-theme-option', theme === id && 'is-active')}
                           aria-pressed={theme === id} onClick={() => setTheme(id)}>
                     <span className={'app-theme-swatch theme-' + id} aria-hidden="true" />
                     <span className="app-theme-copy"><strong>{THEME_INFO[id].short}</strong><small>{THEME_INFO[id].sub}</small></span>
-                  </button>
+                  </GButton>
                 ))}
               </div>
               <div className="app-mode-row" role="group" aria-label="外观模式">
                 {([['light', '浅色'], ['dark', '深色'], ['system', '跟随系统']] as Array<[ColorMode, string]>).map(([value, label]) => (
-                  <button key={value} type="button" className={cn('app-mode-option', mode === value && 'is-active')} onClick={() => setMode(value)}>{label}</button>
+                  <GButton key={value} type="button" className={cn('app-mode-option', mode === value && 'is-active')} onClick={() => setMode(value)}>{label}</GButton>
                 ))}
               </div>
               <div className="app-mode-row" role="group" aria-label="密度">
                 {([['comfortable', '舒适'], ['compact', '紧凑']] as Array<[Density, string]>).map(([value, label]) => (
-                  <button key={value} type="button" className={cn('app-mode-option', density === value && 'is-active')} onClick={() => setDensity(value)}>{label}</button>
+                  <GButton key={value} type="button" className={cn('app-mode-option', density === value && 'is-active')} onClick={() => setDensity(value)}>{label}</GButton>
                 ))}
               </div>
-              <button type="button" className="app-popover-link" onClick={() => { setMenu(false); navigate('settings'); }}>
+              <GButton type="button" className="app-popover-link" onClick={() => { setMenu(false); navigate('settings'); }}>
                 打开完整外观与个性化设置 <ChevronRight size={13} />
-              </button>
+              </GButton>
             </div>
           )}
-          <button type="button" className="app-icon-btn" title="刷新任务" aria-label="刷新任务" onClick={() => { void refreshTasks(); toast('任务已刷新', undefined, 'info'); }}>
+          <GButton type="button" className="app-icon-btn" title="刷新任务" aria-label="刷新任务" onClick={() => { void refreshTasks(); toast('任务已刷新', undefined, 'info'); }}>
             <LoaderCircle size={17} />
-          </button>
+          </GButton>
           <span className="app-version-chip">{meta ? 'v' + meta.version : '—'}</span>
         </div>
-      </div>
+      </GlassPanel>
     </header>
   );
 }
@@ -197,25 +198,25 @@ interface TabsProps {
 export function WorkspaceTabs({ page, tabs, onSelect, onClose, onCloseAll }: TabsProps) {
   return (
     <div className="workspace-tabs" role="navigation" aria-label="已打开的页面">
-      <div className="workspace-tabs-strip">
+      <GlassPanel className="workspace-tabs-strip glisse-chrome">
         {tabs.map((id) => {
           const active = page === id;
           const Icon = NAV_ICONS[id];
           return (
             <div key={id} className={cn('workspace-tab', active && 'is-active')}>
-              <button type="button" className="workspace-tab-main" aria-current={active ? 'page' : undefined} onClick={() => onSelect(id)}>
+              <GButton type="button" className="workspace-tab-main" aria-current={active ? 'page' : undefined} onClick={() => onSelect(id)}>
                 <Icon size={14} aria-hidden="true" /><span>{PAGE_META[id].label}</span>
-              </button>
+              </GButton>
               {id !== 'overview' && (
-                <button type="button" className="workspace-tab-close" aria-label={'关闭 ' + PAGE_META[id].label + ' 标签'} onClick={() => onClose(id)}>
+                <GButton type="button" className="workspace-tab-close" aria-label={'关闭 ' + PAGE_META[id].label + ' 标签'} onClick={() => onClose(id)}>
                   <X size={12} />
-                </button>
+                </GButton>
               )}
             </div>
           );
         })}
-        <button type="button" className="workspace-tabs-clear" onClick={onCloseAll} title="关闭全部已打开页面，回到概览">关闭全部</button>
-      </div>
+        <GButton type="button" className="workspace-tabs-clear" onClick={onCloseAll} title="关闭全部已打开页面，回到概览">关闭全部</GButton>
+      </GlassPanel>
     </div>
   );
 }
@@ -244,13 +245,19 @@ export function CommandPalette({ open, onClose, navigate, onToggleTheme }: { ope
 
   const run = (item: CommandItem | undefined) => { if (!item) return; item.run(); onClose(); };
 
-  if (!open) return null;
   return (
-    <div className="modal-layer" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="modal modal-md mo-command" role="dialog" aria-modal="true" aria-label="命令面板">
+    <LGModal
+      open={open}
+      onOpenChange={(next: boolean) => { if (!next) onClose(); }}
+      title="命令面板"
+      closeButton={false}
+      size="md"
+      className="mo-command-gmodal"
+    >
+      <div className="mo-command">
         <div className="mo-command-search">
           <Search size={16} aria-hidden="true" />
-          <input
+          <GInput
             ref={inputRef} value={query} placeholder="输入页面或命令…" aria-label="命令搜索"
             onChange={(e) => { setQuery(e.target.value); setCursor(0); }}
             onKeyDown={(e) => {
@@ -260,23 +267,23 @@ export function CommandPalette({ open, onClose, navigate, onToggleTheme }: { ope
               else if (e.key === 'Escape') { e.preventDefault(); onClose(); }
             }}
           />
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="关闭命令面板"><X size={16} /></button>
+          <GButton type="button" className="icon-btn" onClick={onClose} aria-label="关闭命令面板"><X size={16} /></GButton>
         </div>
         <div className="mo-command-list" role="listbox" aria-label="命令">
           {filtered.length === 0 && <div className="mo-command-empty">没有匹配的命令</div>}
           {filtered.map((item, i) => (
-            <button key={item.id} type="button" role="option" aria-selected={i === cursor}
+            <GButton key={item.id} type="button" role="option" aria-selected={i === cursor}
                     className={cn('mo-command-item', i === cursor && 'is-active')}
                     onMouseEnter={() => setCursor(i)} onClick={() => run(item)}>
               <span className="mo-command-icon">{item.icon}</span>
               <span className="mo-command-copy"><strong>{item.label}</strong><small>{item.hint}</small></span>
               <kbd className="kbd">↵</kbd>
-            </button>
+            </GButton>
           ))}
         </div>
         <div className="mo-command-foot"><span>↑↓ 选择 · Enter 执行 · Esc 关闭</span><span>Ctrl K 随时呼出</span></div>
       </div>
-    </div>
+    </LGModal>
   );
 }
 
@@ -289,11 +296,11 @@ export function MoToasts() {
   return (
     <div className="toast-viewport" aria-live="polite" aria-atomic="false">
       {toasts.map((t) => (
-        <div key={t.id} className={'toast toast-' + t.tone} role="status">
+        <GlassPanel key={t.id} className={'toast toast-' + t.tone} role="status">
           <span className="toast-icon" aria-hidden="true">{icons[t.tone] || <Info size={17} />}</span>
           <div className="toast-copy"><strong>{t.title}</strong>{t.description && <p>{t.description}</p>}</div>
-          <button type="button" className="toast-close" onClick={() => dismissToast(t.id)} aria-label="关闭通知"><X size={15} /></button>
-        </div>
+          <GButton type="button" className="toast-close" onClick={() => dismissToast(t.id)} aria-label="关闭通知"><X size={15} /></GButton>
+        </GlassPanel>
       ))}
     </div>
   );
@@ -308,10 +315,10 @@ export function MoConfirm() {
            description={confirmState.description} size="sm"
            footer={
              <>
-               <button type="button" className="btn btn-secondary btn-sm" onClick={() => resolveConfirm(false)}>取消</button>
-               <button type="button" className={cn('btn btn-sm', confirmState.danger ? 'btn-danger' : 'btn-primary')} onClick={() => resolveConfirm(true)}>
+               <GButton type="button" className="btn btn-secondary btn-sm" onClick={() => resolveConfirm(false)}>取消</GButton>
+               <GButton type="button" className={cn('btn btn-sm', confirmState.danger ? 'btn-danger' : 'btn-primary')} onClick={() => resolveConfirm(true)}>
                  {confirmState.confirmLabel || '确认'}
-               </button>
+               </GButton>
              </>
            }>
       {confirmState.description && <p className="text-2">{confirmState.description}</p>}
@@ -361,14 +368,14 @@ export function DisclaimerModal() {
           <li>联网请求只发往你配置的第三方站点。</li>
         </ul>
         <label className="mo-disclaimer-check">
-          <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
+          <GInput type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
           <span>我已阅读并同意上述条款，并承诺仅将本程序用于合法用途。</span>
         </label>
       </div>
       <div className="mo-disclaimer-actions">
-        <button type="button" className="btn btn-primary btn-md" disabled={!agree || busy} onClick={submit}>
+        <GButton type="button" className="btn btn-primary btn-md" disabled={!agree || busy} onClick={submit}>
           {busy ? <LoaderCircle className="spin" size={16} /> : <Check size={16} />} 同意并进入
-        </button>
+        </GButton>
       </div>
     </Modal>
   );

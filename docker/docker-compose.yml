@@ -33,7 +33,7 @@ services:
         NODE_VERSION: "22.11.0"
         PLAYWRIGHT_VERSION: "1.64.1"
     # 从源码构建时也会打成这个标签，和发布镜像同名，方便切换
-    image: "ghcr.io/wangmou1406/moanime:${AD_TAG:-3.4.2}"
+    image: "ghcr.io/wangmou1406/moanime:${AD_TAG:-3.4.3}"
     container_name: "${AD_CONTAINER_NAME:-anime-downloader}"
     restart: unless-stopped
 

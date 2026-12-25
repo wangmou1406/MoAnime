@@ -1,3 +1,4 @@
+@layer legacy {
 /* ── Fonts & type scale ─────────────────────────────────────────────── */
 :root {
   --font-ui: "Segoe UI Variable Text", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
@@ -680,3 +681,4 @@ html[data-theme="classic"][data-mode="dark"] {
   --ambient-opacity: 1;
 }
 html[data-theme="classic"] .topbar { -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
