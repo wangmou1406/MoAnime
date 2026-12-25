@@ -158,7 +158,7 @@ def main():
             fh.write(b"ID3" + b"\x00" * 4096)
         saved = svc.save_local(audio, "netease:1001:tlyric")
         lrc = os.path.splitext(audio)[0] + ".lrc"
-        check("写盘返回 .lrc 路径", saved.get("path"), lrc)
+        check("写盘返回 .lrc 路径", os.path.normcase(os.path.realpath(saved.get("path", ""))), os.path.normcase(os.path.realpath(lrc)))
         check("写盘内容为所选翻译", "little yellow flower" in open(lrc, encoding="utf-8").read(), True)
         check("写盘元数据", (saved.get("source_label"), saved.get("kind_label")), ("网易云", "翻译"))
         svc.save_local(audio, "netease:1001:lrc")
