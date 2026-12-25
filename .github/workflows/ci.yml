@@ -90,6 +90,9 @@ jobs:
       - name: 3.4.2 重启后续传集成测试（DownloadManager + SQLite）
         run: python source/tools/test_download_resume.py
 
+      - name: 3.4.4 歌词多来源候选/写盘/在线下载所选版本单测
+        run: python source/tools/test_lyrics.py
+
       - name: 端到端自检（会起临时服务）
         run: python source/tools/selftest.py
 

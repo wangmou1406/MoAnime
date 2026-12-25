@@ -4,6 +4,19 @@
 版本号在 `source/core/config.py` 的 `VERSION` 里，改版本时记得同步
 `desktop/installer.nsi`、`desktop/version_info.txt` 与 `desktop/webview2-host/*.csproj`。
 
+## [Unreleased]
+
+### 新增
+
+* **概览页留白优化（仅概览）**：修复概览网格缺少上间距紧贴指标卡的问题；桌面下放大留白：`.mo-quick-search` padding 24px 26px、`.metric-grid` gap 20px、`.metric-card` min-height 164px / padding 22px 24px 18px、`.mo-overview-grid` margin-top/gap 20px、`.mo-overview-side` gap 20px、`.mo-overview-card` padding 22px 24px、概览 panel-head 下间距 18px；≤760px 移动端保留原紧凑值。
+* **歌词多来源预览与版本选择**：
+  - 新增 `source/core/lyrics.py`：聚合网易云（同名歌曲不同版本 + 原文/翻译/罗马音）与 LRCLIB（同步歌词，缺失时回退纯文本）候选；按歌名/歌手/专辑/时长打分排序、跨来源相同文本去重；单个来源失败不影响另一个来源，返回各来源状态与可读错误；候选文本内存缓存（30 分钟）与搜索缓存（5 分钟），缓存失效后可按候选 id 重新取回。
+  - 新增接口 `POST /api/music/lyrics/search`（按歌名/歌手/专辑/时长/歌曲 id 搜候选）与 `POST /api/music/lyrics/download`（把选中候选写入音乐目录内某首本地音频同名 .lrc；校验音乐目录范围/存在/音频扩展名，UTF-8 临时文件 + os.replace 原子写入，仅用户确认时覆盖已有歌词）。
+  - `/api/music/download` 支持 `lyric_candidate_id`；`MusicManager` 任务内部保存所选歌词文本（不广播全文、不落任务列表），`_write_sidecars` 优先写入所选版本；已存在的歌曲带所选歌词时也会更新 .lrc 并提示「已存在，已更新歌词版本」；不选时保持原网易云自动歌词逻辑。任务返回 `lyric_candidate_id` / `lyric_version`。
+  - 音乐页在线搜索结果与本地音乐每首歌都新增「歌词」按钮（本地无歌词显示「下载歌词」，已有显示「更换歌词」）；新增 `source/webui/src/mo/LyricPicker.tsx`（glisse Modal）：来源徽标/数量、候选列表（来源、原文/翻译/罗马音或同步/纯文本、版本、歌名、歌手、专辑、时长）、歌词全文滚动预览、加载/空/失败状态；本地歌「使用此版本」写 .lrc 并刷新本地库、「歌词」徽标与按钮；在线歌支持「仅记住此版本」（行内歌词按钮显示已选标记，之后点下载自动带所选候选）与「下载歌曲并使用此版本」；弹窗适配亮/暗与 375px。
+  - 修复音乐搜索结果时长毫秒被当秒显示的问题（如 270738 → 4:31 而非 4512:18）。
+* **测试**：新增 `source/tools/test_lyrics.py`（47 项：双来源聚合/去重/排序、LRCLIB 失败容错、双来源失败空结果、缓存/按 id 重取、路径越界与非音频拒绝、原子写与覆盖、在线下载所选歌词优先与默认回退、失效候选拒绝、路由透传）并加入 CI；浏览器实测概览 1262/1912/375、音乐页本地/在线歌词预览选择、写盘、徽标刷新、暗色与 375 弹窗；typecheck/build/check_frontend 通过，selftest 43/0 与既有单测（server_state 18 / resume 21 / download_resume 16 / updater_paths 22）全部通过。
+
 ## [3.4.3] - 2026-12-26
 
 ### 新增

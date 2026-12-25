@@ -382,3 +382,74 @@
 }
 
 }
+
+
+/* ============================================================================
+ * 3.4.4 · 概览留白优化（仅概览页）+ 音乐歌词版本预览选择弹窗
+ * ========================================================================== */
+@layer legacy {
+  /* ── 概览：只影响概览页的指标卡与面板，移动端保持紧凑 ── */
+  .mo-quick-search { padding: 24px 26px; margin-bottom: 20px; }
+  .metric-grid { gap: 20px; }
+  .metric-card { min-height: 164px; padding: 22px 24px 18px; }
+  .metric-head { font-size: 13px; }
+  .metric-value { margin-top: 6px; }
+  .metric-foot { padding-top: 11px; }
+  .metric-foot + .metric-foot { padding-top: 4px; }
+  .mo-overview-grid { margin-top: 20px; gap: 20px; }
+  .mo-overview-side { gap: 20px; }
+  .mo-overview-card { padding: 22px 24px; }
+  .mo-overview-grid .panel-head { margin-bottom: 18px; }
+  .mo-overview-grid .mo-recent-row { padding: 11px 0; }
+  .mo-overview-grid .mo-shortcut { padding: 12px 14px; }
+
+  /* ── 歌词预览选择弹窗 ── */
+  .mo-lyric-modal-body { display: flex; flex-direction: column; gap: 10px; min-height: 260px; }
+  .mo-lyric-sources { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 11.5px; color: var(--text-3); }
+  .mo-lyric-source-err { flex-basis: 100%; color: var(--text-3); font-size: 11px; line-height: 1.5; overflow-wrap: anywhere; }
+  .mo-lyric-grid { display: grid; grid-template-columns: minmax(220px, .95fr) minmax(0, 1.3fr); gap: 14px; min-height: 360px; }
+  .mo-lyric-cands { display: flex; flex-direction: column; gap: 6px; max-height: 420px; overflow-y: auto; padding: 2px 4px 2px 2px; }
+  .mo-lyric-cand { width: 100%; align-items: stretch; }
+  .mo-lyric-cand-top { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+  .mo-lyric-cand strong { font-size: 13px; font-weight: 650; line-height: 1.35; }
+  .mo-lyric-cand small { font-size: 11px; color: var(--text-3); line-height: 1.4; overflow-wrap: anywhere; }
+  .mo-lyric-kind, .mo-lyric-ver { font-size: 10.5px; padding: 1px 6px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); }
+  .mo-lyric-ver { background: var(--panel-2); color: var(--text-2); }
+  .mo-lyric-dur { font-size: 11px; color: var(--text-3); }
+  .mo-lyric-preview { min-width: 0; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 14px; background: var(--panel-2); overflow: hidden; }
+  .mo-lyric-preview-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px 12px; border-bottom: 1px solid var(--line-soft); font-size: 12px; }
+  .mo-lyric-preview-head strong { font-size: 12.5px; }
+  .mo-lyric-preview-head small { color: var(--text-3); font-size: 11px; }
+  .mo-lyric-text { margin: 0; padding: 12px 14px; flex: 1; min-height: 0; max-height: 390px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--font-ui); font-size: 12.5px; line-height: 1.8; color: var(--text); }
+  .mo-lyric-state { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 220px; padding: 20px; color: var(--text-2); font-size: 13px; text-align: center; }
+  .mo-lyric-state.is-error { color: var(--danger); }
+  .mo-lyric-state small { color: var(--text-3); font-size: 11.5px; line-height: 1.5; }
+  .mo-lyric-btn { flex: 0 0 auto; white-space: nowrap; }
+  .mo-local-row { width: 100%; }
+  .mo-local-row .mo-local-play { flex: 1 1 0; min-width: 0; }
+
+  @media (max-width: 760px) {
+    .mo-quick-search { padding: 16px; margin-bottom: 14px; }
+    .metric-grid { gap: 10px; }
+    .metric-card { min-height: 128px; padding: 13px 13px 10px; }
+    .metric-head { font-size: 11.5px; }
+    .metric-value { margin-top: 3px; }
+    .metric-foot { padding-top: 7px; }
+    .metric-foot + .metric-foot { padding-top: 0; }
+    .mo-overview-grid { margin-top: 14px; gap: 14px; }
+    .mo-overview-side { gap: 14px; }
+    .mo-overview-card { padding: 16px; }
+    .mo-overview-grid .panel-head { margin-bottom: 12px; }
+    .mo-overview-grid .mo-recent-row { padding: 9px 0; }
+    .mo-overview-grid .mo-shortcut { padding: 10px 12px; }
+
+    .mo-lyric-grid { grid-template-columns: 1fr; min-height: 0; }
+    .mo-lyric-cands { max-height: 190px; flex-direction: row; overflow-x: auto; overflow-y: hidden; }
+    .mo-lyric-cand { min-width: 190px; max-width: 230px; }
+    .mo-lyric-text { max-height: 240px; }
+    .mo-song-row { flex-wrap: wrap; }
+    .mo-song-title { flex: 1 1 130px; }
+    .mo-local-row { flex-wrap: wrap; }
+    .mo-lyric-btn { margin-left: auto; }
+  }
+}

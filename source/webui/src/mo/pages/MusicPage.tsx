@@ -1,15 +1,16 @@
 import { GButton, GInput, GlassPanel } from '../../components/glisse';
 import { useEffect, useMemo, useState } from 'react';
-import { Download, Headphones, ListPlus, LoaderCircle, Music2, Play, RefreshCw, Search, Trash2 } from 'lucide-react';
+import { Check, Download, FileText, Headphones, ListPlus, LoaderCircle, Music2, Play, RefreshCw, Search, Trash2 } from 'lucide-react';
 import { PageHeader } from '../../components/PageHeader';
 import { useMo } from '../store';
 import { useAudio, trackFromLocal, trackFromSong } from '../Audio';
 import { api } from '../api';
 import type { Song } from '../types';
 import { cn } from '../../lib/format';
+import { LyricPicker, type LyricCandidate, type LyricPickerTarget } from '../LyricPicker';
 
 function sizeText(n?: number) { const v = Number(n || 0); if (v >= 1024 ** 2) return (v / 1024 ** 2).toFixed(1) + ' MB'; if (v >= 1024) return (v / 1024).toFixed(0) + ' KB'; return v + ' B'; }
-function durText(s?: number) { const n = Number(s || 0); if (!n) return ''; return Math.floor(n / 60) + ':' + String(Math.floor(n % 60)).padStart(2, '0'); }
+function durText(s?: number) { const raw = Number(s || 0); if (!raw) return ''; const n = raw > 10000 ? Math.round(raw / 1000) : Math.floor(raw); return Math.floor(n / 60) + ':' + String(Math.floor(n % 60)).padStart(2, '0'); }
 const MSTATUS: Record<string, string> = { queued: '排队', running: '下载中', completed: '已完成', failed: '失败', canceled: '已取消' };
 
 export function MusicPage() {
@@ -20,6 +21,8 @@ export function MusicPage() {
   const [searching, setSearching] = useState(false);
   const [searched, setSearched] = useState(false);
   const [downloading, setDownloading] = useState<string>('');
+  const [lyricTarget, setLyricTarget] = useState<LyricPickerTarget | null>(null);
+  const [lyricChoices, setLyricChoices] = useState<Record<string, string>>({});
 
   useEffect(() => { void loadMusicTasks(); void loadMusicLibrary(); }, [loadMusicTasks, loadMusicLibrary]);
 
@@ -41,13 +44,45 @@ export function MusicPage() {
     audio.playList(songs.map(trackFromSong), index);
   };
 
-  const download = async (song: Song) => {
-    setDownloading(String(song.song_id));
-    const res = await api<any>('/api/music/download', 'POST', { song });
+  const download = async (song: Song, lyricCandidateId?: string): Promise<boolean> => {
+    const sid = String(song.song_id);
+    const chosen = lyricCandidateId || lyricChoices[sid] || '';
+    setDownloading(sid);
+    const payload: any = { song };
+    if (chosen) payload.lyric_candidate_id = chosen;
+    const res = await api<any>('/api/music/download', 'POST', payload);
     setDownloading('');
-    if (!res.ok) { toast('入队失败', res.error, 'danger'); return; }
-    toast('已加入下载', song.name + (song.artist ? ' · ' + song.artist : ''));
+    if (!res.ok) { toast('入队失败', res.error, 'danger'); return false; }
+    toast('已加入下载', song.name + (song.artist ? ' · ' + song.artist : '') + (chosen ? ' · 使用所选歌词版本' : ''));
     await loadMusicTasks();
+    return true;
+  };
+
+  const applyLyric = async (candidate: LyricCandidate, action: 'save' | 'download' | 'remember'): Promise<boolean> => {
+    const t = lyricTarget;
+    if (!t) return false;
+    const versionText = candidate.version && candidate.version !== '原版/其他' ? ' · ' + candidate.version : '';
+    if (t.mode === 'local') {
+      if (action !== 'save' || !t.path) return false;
+      const res = await api<any>('/api/music/lyrics/download', 'POST', { path: t.path, candidate_id: candidate.id });
+      if (!res.ok) { toast('歌词写入失败', res.error, 'danger'); return false; }
+      toast('歌词已更新', candidate.source_label + ' · ' + candidate.kind_label + versionText);
+      await loadMusicLibrary();
+      return true;
+    }
+    const sid = t.songId || '';
+    if (action === 'remember') {
+      setLyricChoices((prev) => ({ ...prev, [sid]: candidate.id }));
+      toast('已选择歌词版本', '下载歌曲时将使用：' + candidate.source_label + ' · ' + candidate.kind_label + versionText);
+      return true;
+    }
+    if (action === 'download') {
+      const song = songs.find((item) => String(item.song_id) === sid);
+      if (!song) { toast('找不到歌曲', undefined, 'danger'); return false; }
+      setLyricChoices((prev) => ({ ...prev, [sid]: candidate.id }));
+      return await download(song, candidate.id);
+    }
+    return false;
   };
 
   const clearTasks = async () => {
@@ -93,6 +128,11 @@ export function MusicPage() {
                   </GButton>
                   <span className="mo-song-title"><strong>{song.name}</strong><small>{song.artist || '未知歌手'}{song.album ? ' · ' + song.album : ''}</small></span>
                   {song.duration ? <span className="text-dim">{durText(song.duration)}</span> : null}
+                  <GButton type="button" className={cn('btn btn-secondary btn-sm', lyricChoices[String(song.song_id)] && 'is-active')}
+                    onClick={() => setLyricTarget({ key: 'online:' + song.song_id, mode: 'online', name: song.name, artist: song.artist, album: song.album, duration: song.duration, songId: String(song.song_id) })}
+                    aria-label={'选择歌词版本 · ' + song.name} title={lyricChoices[String(song.song_id)] ? '已选歌词版本，可在下载时使用' : '预览并选择歌词版本'}>
+                    <FileText size={14} /> 歌词{lyricChoices[String(song.song_id)] && <Check size={12} />}
+                  </GButton>
                   <GButton type="button" className="btn btn-secondary btn-sm" onClick={() => playSong(song, i)}><Headphones size={14} /> 试听</GButton>
                   <GButton type="button" className="btn btn-primary btn-sm" disabled={downloading === String(song.song_id)} onClick={() => void download(song)}><Download size={14} /> 下载</GButton>
                 </div>
@@ -111,13 +151,22 @@ export function MusicPage() {
               const item = musicLibrary?.items[i];
               const isCurrent = audio.current?.id === track.id;
               return (
-                <GButton key={track.id} type="button" className={cn('mo-local-row', isCurrent && 'is-current')} onClick={() => playLocal(i)}>
-                  <span className="mo-local-cover">{item?.cover ? <img src={item.cover} alt="" /> : <Music2 size={16} />}</span>
-                  <span className="mo-local-main"><strong>{track.name}</strong><small>{track.artist || '未知歌手'}</small></span>
-                  {item?.has_lyric && <span className="badge badge-good">歌词</span>}
-                  <span className="text-dim">{sizeText(item?.size)}</span>
-                  {isCurrent && audio.playing ? <Music2 size={15} /> : <Play size={15} />}
-                </GButton>
+                <div key={track.id} className={cn('mo-local-row', isCurrent && 'is-current')}>
+                  <GButton type="button" className="mo-local-play" onClick={() => playLocal(i)} aria-label={'播放 ' + track.name}>
+                    <span className="mo-local-cover">{item?.cover ? <img src={item.cover} alt="" /> : <Music2 size={16} />}</span>
+                    <span className="mo-local-main"><strong>{track.name}</strong><small>{track.artist || '未知歌手'}</small></span>
+                    {item?.has_lyric && <span className="badge badge-good">歌词</span>}
+                    <span className="text-dim">{sizeText(item?.size)}</span>
+                    {isCurrent && audio.playing ? <Music2 size={15} /> : <Play size={15} />}
+                  </GButton>
+                  {item && (
+                    <GButton type="button" className="btn btn-secondary btn-sm mo-lyric-btn"
+                      onClick={() => setLyricTarget({ key: 'local:' + item.path, mode: 'local', name: item.name, artist: item.artist === '未知歌手' ? '' : item.artist, path: item.path })}
+                      aria-label={(item.has_lyric ? '更换歌词' : '下载歌词') + ' · ' + item.name}>
+                      <FileText size={14} /> {item.has_lyric ? '更换歌词' : '下载歌词'}
+                    </GButton>
+                  )}
+                </div>
               );
             })}
           </div>
@@ -138,6 +187,7 @@ export function MusicPage() {
           </div>
         </GlassPanel>
       </div>
+      <LyricPicker target={lyricTarget} onClose={() => setLyricTarget(null)} onApply={applyLyric} />
     </>
   );
 }

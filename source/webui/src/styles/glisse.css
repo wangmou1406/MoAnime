@@ -185,3 +185,40 @@ dialog.lg-modal, dialog.lg-dialog { color: var(--text); }
 .mo-command-gmodal .mo-command-copy strong, .mo-command-gmodal .mo-command-copy small { text-align: left; }
 .mo-command-gmodal .mo-command-icon { flex: 0 0 auto; }
 .mo-command-gmodal .mo-command-foot { display: flex; justify-content: space-between; gap: 12px; padding: 8px 16px; flex: none; }
+
+
+/* ── 3.4.4 歌词弹窗宽度 / 候选卡高度 / 本地播放区透明化（glisse 无层级覆盖） ── */
+.mo-lyric-modal { --lg-modal-width: 860px; --lg-modal-height: 86vh; }
+.lg-button.mo-lyric-cand {
+  flex: 0 0 auto;
+  height: auto;
+  min-height: 72px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 4px;
+  padding: 10px 12px;
+  white-space: normal;
+  text-align: left;
+}
+.lg-button.mo-lyric-cand strong, .lg-button.mo-lyric-cand small { text-align: left; }
+.lg-button.mo-local-play {
+  flex: 1 1 0;
+  min-width: 0;
+  height: auto;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 5px 4px;
+  border-radius: 8px;
+  background-color: transparent;
+  background-image: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+  color: var(--text);
+  font-weight: 400;
+  font-size: 12px;
+}
+.lg-button.mo-local-play:hover { background-color: transparent; }
+.mo-lyric-modal .lg-modal-body { padding-top: 68px; }

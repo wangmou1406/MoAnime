@@ -22,6 +22,7 @@ import requests
 
 from .config import config
 from .logging_setup import get_logger
+from .lyrics import lyrics_service, write_lyric_file
 from .utils import human_size, sanitize_filename
 
 logger = get_logger(__name__)
@@ -59,6 +60,7 @@ class MusicManager:
         self.broadcaster = broadcaster
         self._lock = threading.RLock()
         self._tasks: dict[str, dict] = {}
+        self._task_lyrics: dict[str, dict] = {}
         self._pool = ThreadPoolExecutor(max_workers=workers, thread_name_prefix="music")
         self._session = _session()
 
@@ -151,11 +153,23 @@ class MusicManager:
         raise MusicError("这首没有可下载的外链（平台只给会员或无版权），换一首试试")
 
     # ------------------------------------------------------------ 提交
-    def submit(self, song: dict) -> dict:
+    def submit(self, song: dict, lyric_candidate_id: str = "") -> dict:
         name = (song.get("name") or "").strip()
         song_id = str(song.get("song_id") or "").strip()
         if not name or not song_id:
             raise MusicError("缺少歌名或歌曲 id")
+        lyric_candidate_id = str(lyric_candidate_id or song.get("lyric_candidate_id") or "").strip()
+        selected_lyric = None
+        if lyric_candidate_id:
+            cand = lyrics_service.get_candidate(lyric_candidate_id)
+            if not cand or not str(cand.get("text") or "").strip():
+                raise MusicError("所选歌词版本已失效，请重新搜索选择")
+            selected_lyric = {
+                "candidate_id": lyric_candidate_id,
+                "text": str(cand.get("text") or ""),
+                "source_label": str(cand.get("source_label") or ""),
+                "kind_label": str(cand.get("kind_label") or ""),
+            }
         task_id = uuid.uuid4().hex[:16]
         task = {
             "id": task_id,
@@ -173,10 +187,14 @@ class MusicManager:
             "save_path": "",
             "message": "排队中",
             "error": "",
+            "lyric_candidate_id": lyric_candidate_id,
+            "lyric_version": ("%s · %s" % (selected_lyric["source_label"], selected_lyric["kind_label"])).strip(" ·") if selected_lyric else "",
             "created_at": time.time(),
         }
         with self._lock:
             self._tasks[task_id] = task
+            if selected_lyric:
+                self._task_lyrics[task_id] = selected_lyric
         self._emit(task)
         self._pool.submit(self._run, task_id)
         return task
@@ -192,6 +210,7 @@ class MusicManager:
                     if t["status"] in ("completed", "failed", "canceled")]
             for tid in done:
                 self._tasks.pop(tid, None)
+                self._task_lyrics.pop(tid, None)
         return len(done)
 
     def _patch(self, task_id: str, **fields) -> dict:
@@ -223,10 +242,11 @@ class MusicManager:
             target = self._target_path(task)
             if os.path.exists(target) and os.path.getsize(target) > 1024:
                 size = os.path.getsize(target)
+                updated = self._consume_selected_lyric(task_id, target)
                 self._patch(task_id, status="completed", save_path=target,
                             total_bytes=size, done_bytes=size, progress=100.0,
-                            speed=0, message="已存在，跳过")
-                logger.info("音乐已存在，跳过：%s", target)
+                            speed=0, message="已存在，已更新歌词版本" if updated else "已存在，跳过")
+                logger.info("音乐已存在，%s：%s", "已更新所选歌词" if updated else "跳过", target)
                 return
             self._fetch_file(task_id, url, target)
             self._write_sidecars(task_id, task, target)
@@ -243,7 +263,8 @@ class MusicManager:
                         message="下载失败：%s" % str(exc)[:160], speed=0)
             logger.error("音乐下载异常：%s", exc, exc_info=True)
         finally:
-            pass
+            with self._lock:
+                self._task_lyrics.pop(task_id, None)
 
     def _fetch_file(self, task_id: str, url: str, target: str) -> None:
         tmp = target + ".part"
@@ -280,21 +301,40 @@ class MusicManager:
                 except OSError:
                     pass
 
-    def _write_sidecars(self, task_id: str, task: dict, target: str) -> None:
-        """歌词与封面放在同目录同名，播放器能自动认出来；失败不影响下载结果。"""
-        base, _ = os.path.splitext(target)
+    def _consume_selected_lyric(self, task_id: str, target: str) -> bool:
+        """写入用户所选的歌词版本（若存在）；每次任务只消费一次。"""
+        with self._lock:
+            selected = self._task_lyrics.pop(task_id, None)
+        if not selected:
+            return False
+        text = str(selected.get("text") or "").strip()
+        if not text:
+            return False
         try:
-            lyric = self._session.get(
-                "https://music.163.com/api/song/lyric",
-                params={"id": task["song_id"], "lv": 1, "kv": 1, "tv": -1},
-                timeout=12,
-            ).json() or {}
-            text = ((lyric.get("lrc") or {}).get("lyric")) or ""
-            if text.strip() and not os.path.exists(base + ".lrc"):
-                with open(base + ".lrc", "w", encoding="utf-8") as fh:
-                    fh.write(text)
+            lrc_path = write_lyric_file(target, text)
+            logger.info("已写入所选歌词版本：%s（%s）", lrc_path, selected.get("candidate_id") or "")
+            return True
         except Exception as exc:  # noqa: BLE001
-            logger.debug("歌词写入失败：%s", exc)
+            logger.warning("所选歌词写入失败：%s", exc)
+            return False
+
+    def _write_sidecars(self, task_id: str, task: dict, target: str) -> None:
+        """歌词与封面放在同目录同名，播放器能自动认出来；失败不影响下载结果。
+        若任务带了用户选择的歌词版本，优先写入所选版本；否则沿用默认自动抓取。"""
+        base, _ = os.path.splitext(target)
+        if not self._consume_selected_lyric(task_id, target):
+            try:
+                lyric = self._session.get(
+                    "https://music.163.com/api/song/lyric",
+                    params={"id": task["song_id"], "lv": 1, "kv": 1, "tv": -1},
+                    timeout=12,
+                ).json() or {}
+                text = ((lyric.get("lrc") or {}).get("lyric")) or ""
+                if text.strip() and not os.path.exists(base + ".lrc"):
+                    with open(base + ".lrc", "w", encoding="utf-8") as fh:
+                        fh.write(text)
+            except Exception as exc:  # noqa: BLE001
+                logger.debug("歌词写入失败：%s", exc)
         cover = (task.get("cover") or "").strip()
         if not cover or os.path.exists(base + ".jpg"):
             return
