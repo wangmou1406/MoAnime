@@ -1,4 +1,4 @@
-<!-- deep-ptc:project-cards v1 next=R5,F148,Q1,T6 -->
+<!-- deep-ptc:project-cards v1 next=R5,F153,Q1,T6 -->
 # Project cards
 
 > Maintained by Deep PTC in DeepSeek Harness: edit in a Deep PTC conversation, view 特点卡片 / Project cards.
@@ -76,13 +76,18 @@
 
 
 ## Implemented features / 已实现功能
-<!-- card id=features kind=features rev=2 updated=2026-12-18T15:01:00.215Z -->
+<!-- card id=features kind=features rev=3 updated=2026-12-25T14:33:16.268Z -->
 
 - **F143** 视频播放器完整化（3.3.0）：新增 source/static/js/app/media.js（MoPlayer/MoDanmaku）与 player.css，两个播放器弹窗改自绘控制条；支持快捷键（空格/←→/JL/↑↓/M/F/P/N/C/D/<>）、0.5–2x 倍速、hls.js 清晰度、断点续播（localStorage，门槛按片长）、5 秒连播倒计时、弹幕画布（XML/ASS/JSON，滚动/顶/底、字号、透明度）、字幕 WebVTT（srt/ass/ssa 服务端转换）、画中画与全屏。保留 #preview-video/#player-mask 等 DOM 钩子。实测：本地 30s 片播放/拖动/字幕/弹幕 7815 像素/全屏 #local-player-shell/续播 12s/两集连播通过。
 - **F144** 音频播放器与本地媒体接口（3.3.0）：audio.js 的 MoAudio 提供常驻播放条（封面/进度/音量/上一首下一首/顺序·单曲·随机）、队列面板、本地音乐列表与 MediaSession；music.js 改为搜索→入队→播放。新增 core/media.py 与 web/routes/media.py：/api/media/stream（Range 206）、/subtitles、/subtitle（转 VTT）、/danmaku、/lyric、/cover、/api/music/library，路径限制在下载/音乐目录。实测：本地 mp3 播放与拖动、音量 0.35、队列高亮、看视频时自动暂停并隐藏。
 - **F145** 3.3.0 发布与 Docker 安装：版本同步 config.py/nsi/version_info/csproj/README/CHANGELOG；docker/compose.release.yml + install.sh/install.ps1 一键拉 ghcr 3.3.0 镜像（--build 源码构建）；修复 config._usable_dir 固定 .write-probe 并发互删导致下载目录误判、播放请求 404；selftest 阈值改为按 seed_sources.MACCMS_SOURCES 计算（7 源）。本地构建便携 zip 5MB 与 Setup.exe 成功。
 - **F146** 3.4.0 WebUI 重做（清岚 II v1.3.1 → React 19 + TypeScript + Vite 8）：source/webui SPA，构建到 source/static/spa 后由 Flask 读 manifest 注入 SPA 壳。壳层=侧栏+顶栏+多页签+Ctrl K 命令面板；三主题（液态玻璃/云母/PCL）、明暗/系统、密度、强调色/背景/面板/自定义 CSS 个性化（localStorage）；8 页：概览、检索（流式 NDJSON、合并、剧集多选下载/在线播放）、动漫源（启停/上下移/测试报告/增删改/导入导出）、任务（筛选/批量操作）、番剧库（整理/去重/字幕/弹幕/删除/本地播放）、音乐（搜索/试听/下载/本地库）、设置（57 项 schema + 个性化 + 系统维护）、日志（实时/筛选/导出）。视频 React 播放器与音频 Provider/播放条保留 3.3.0 能力；375 断点抽屉导航、prefers-reduced-motion 生效；旧 static/js、static/css、Bootstrap 等 vendor 已删。
 - **F147** 3.4.0 测试与发布：CI 增 Node 24 的 npm ci/typecheck/build，check_frontend 校验 manifest/产物/模板，selftest 43 项双平台（含 SPA 资源断言与无扩展名 CDN 的 Range Content-Type 探测）全绿；tag v3.4.0→be757b8；Release v3.4.0 附件 MoAnime-3.4.0-Setup.exe 132,864,541 B、MoAnime-3.4.0-Python.zip 4,988,149 B；ghcr.io/wangmou1406/moanime:3.4.0 public linux/amd64 digest sha256:db94c757…，容器 healthy、/api/meta=3.4.0。浏览器实测：检索 69 条、本地 mp4、HLS m3u8（1280×720 55:33）、本地 mp3、设置保存、主题/减弱动效/移动布局。
+- **F148** 3.4.1 四类媒体目录与路径选择：config.DEFAULT_SETTINGS 新增 movie_dir / tv_dir / exclude_dirs，download_dir 仍为番剧下载根；getter movie_dir()/tv_dir() 默认落在 <download_dir>/电影、电视剧。设置页四个目录字段（番剧/电影/电视剧/音乐）各带「选择」按钮，PathPicker 弹窗含快捷位置（下载/数据/程序目录/我的电脑）、当前路径、可用空间、文件夹列表、上一级、新建文件夹（POST /api/fs/mkdir）与「选择此路径」。GET /api/library 改为扫描番剧/电影/电视剧三根并返回 items[].media_type / media_type_label，根目录散装视频也识别为条目；媒体库页加 全部/番剧/电影/电视剧 筛选与类型徽标。
+- **F149** 3.4.1 排除文件夹与删除保护：设置→常规→排除文件夹可用 PathPicker 添加多个目录；exclude_dirs 规范化（abspath/normcase，commonpath 判断）。排除目录不参与番剧库/音乐库扫描、organizer.build_plan（collect_videos）、dedup.scan/apply；/api/library/delete 与 /api/library/delete-anime（支持 media_type）拒绝删除排除目录内文件及包含排除目录的文件夹；去重/整理的空目录清理跳过排除与内嵌媒体目录。默认 电影/电视剧/音乐 子目录不会被当番剧扫描/整理。实测：合成目录计数 8→7（排除 番剧A），清空排除后 8→9，恢复回 8；delete 403；dedup/organize 计划不含排除。
+- **F150** 3.4.1 应用内更新：新增 core/updater.py 与 /api/system/update（检查 GitHub Releases latest、10 分钟缓存）、/api/system/update/download（后台下载 Setup.exe 并校验 GitHub digest sha256）、/api/system/update/status、/api/system/update/install（Windows 静默 /S 启动安装包；Docker/Linux 返回 docker compose pull && up -d 指引）。设置→系统与维护→UpdatePanel 展示当前/最新版本、发布说明、Release 链接、下载进度条与校验完成状态。真实 API 检查正常；本机假 Release v3.4.9 实测发现新版本→下载→已校验→运行安装程序按钮；test_updater_paths.py 22 项通过。
+- **F151** 3.4.1 间距优化与免责声明保存修复：mo.css 统一设置面板 padding、表单网格 gap、标签页与工具行间距，新增 picker/exclude/update 样式与 760px 移动断点；375px 同源 iframe 实测设置页/媒体库/系统更新/路径弹窗 document overflow=0。修复 SettingsPage 保存时把加载时旧的 disclaimer_accepted/disclaimer_version 一并 POST 导致已同意状态被冲掉的问题（保存 payload 排除这两个内部字段）；实测同意→改设置→保存后 /api/disclaimer accepted 仍 true。
+- **F152** 3.4.1 测试与发布：新增 source/tools/test_updater_paths.py 并加入 CI（需 git add -f，因 .gitignore 的 tools/ 规则）；CI run 51798577978（commit 4df6d23）ubuntu/windows/仓库卫生全 success。tag v3.4.1（annotated ddd16603…）→ commit 4df6d23。Release v3.4.1 附件 MoAnime-3.4.1-Setup.exe 132,920,486 B sha256 73867E80…、MoAnime-3.4.1-Python.zip 5,002,109 B sha256 D6DE6AA6…。ghcr.io/wangmou1406/moanime:3.4.1 已 public 推送（digest sha256:d86c8551…f1ce4），匿名 docker manifest inspect 成功；测试容器 healthy、/api/meta=3.4.1。构建期间本机 NSIS 丢失，从 tauri-apps/binary-releases nsis-3.11 取回（sha C7D27F…）到 ad-tools。
 
 
 ## Completed tasks / 已完成任务
