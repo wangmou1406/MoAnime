@@ -1,4 +1,4 @@
-<!-- deep-ptc:project-cards v1 next=R5,F161,Q1,T8 -->
+<!-- deep-ptc:project-cards v1 next=R5,F162,Q1,T8 -->
 # Project cards
 
 > Maintained by Deep PTC in DeepSeek Harness: edit in a Deep PTC conversation, view 特点卡片 / Project cards.
@@ -76,7 +76,7 @@
 
 
 ## Implemented features / 已实现功能
-<!-- card id=features kind=features rev=5 updated=2026-12-25T16:16:09.974Z -->
+<!-- card id=features kind=features rev=6 updated=2026-12-25T16:30:07.082Z -->
 
 - **F143** 视频播放器完整化（3.3.0）：新增 source/static/js/app/media.js（MoPlayer/MoDanmaku）与 player.css，两个播放器弹窗改自绘控制条；支持快捷键（空格/←→/JL/↑↓/M/F/P/N/C/D/<>）、0.5–2x 倍速、hls.js 清晰度、断点续播（localStorage，门槛按片长）、5 秒连播倒计时、弹幕画布（XML/ASS/JSON，滚动/顶/底、字号、透明度）、字幕 WebVTT（srt/ass/ssa 服务端转换）、画中画与全屏。保留 #preview-video/#player-mask 等 DOM 钩子。实测：本地 30s 片播放/拖动/字幕/弹幕 7815 像素/全屏 #local-player-shell/续播 12s/两集连播通过。
 - **F144** 音频播放器与本地媒体接口（3.3.0）：audio.js 的 MoAudio 提供常驻播放条（封面/进度/音量/上一首下一首/顺序·单曲·随机）、队列面板、本地音乐列表与 MediaSession；music.js 改为搜索→入队→播放。新增 core/media.py 与 web/routes/media.py：/api/media/stream（Range 206）、/subtitles、/subtitle（转 VTT）、/danmaku、/lyric、/cover、/api/music/library，路径限制在下载/音乐目录。实测：本地 mp3 播放与拖动、音量 0.35、队列高亮、看视频时自动暂停并隐藏。
@@ -96,6 +96,7 @@
 - **F158** 3.4.3 glisse 液态玻璃全站重构：source/webui 新增依赖 glisse@1.0.2（React 19 实测兼容）；新增 src/components/glisse.tsx 适配层（GButton 映射旧 btn-primary/danger/size→glisse Button filled/destructive/glass；GInput 兼容受控 value+onChange 并映射 range→Slider、checkbox/radio/color/file 原生回退；GSelect 解析 option 子元素→glisse Select；GlassPanel 保留旧 panel class 用 glisse Glass 渲染）。全站 171 个 button、37 个 input、5 个 select、35 个 panel 批量迁移；components/ui.tsx 的 Button/IconButton/Segmented/Switch/Meter 改用 glisse；shell 的 Sidebar/Topbar/WorkspaceTabs/Toast 用 GlassPanel，侧栏导航改 glisse Button（激活 variant=filled）；共享 Modal 改 glisse Modal（保留 open/onClose/title/description/footer/size/busy/hideClose），CommandPalette 改 glisse Modal；SettingsPage/SourcesPage 开关改 glisse Switch。
 - **F159** 3.4.3 glisse 主题桥接/样式：新增 source/webui/src/styles/glisse.css；--lg-* 映射清岚 --accent/--text/--panel/--line/--danger 等变量；MoApp 设置 body[data-theme=resolvedMode] 驱动 glisse 亮暗；ambient-bg 加 data-glisse-backdrop；blur 9px/saturate 1.85；13 个旧 CSS 文件包进 @layer legacy 让 glisse 无层级样式接管视觉；补回目录字段/命令面板可伸缩布局、.lg-glass.panel 边框清理、is-active/aria-pressed/aria-current 选中态高亮、命令面板标题栏 68px 留白修复。
 - **F160** 3.4.3 验证与预览：typecheck/build/check_frontend 通过（JS assets/index-CctuTjkC.js 596,080 B，CSS assets/index-BCtZ_DZR.css）；浏览器实测概览/检索/动漫源/任务/媒体库/音乐/设置/日志 8 页正常；桌面 1912、1256 与移动 375 iframe 无横向溢出；计算样式确认 .lg-glass 有 data-rim/base64 折射边、backdrop-filter 与玻璃背景；主题卡 mica↔glass 服务端同步、Switch/Input/Select/checkbox、路径选择器确认更新字段、命令面板过滤+Enter 跳转任务页均通过；selftest 43/0、server_state 18、resume 21、download_resume 16、updater_paths 22 全通过；预览截图存 .ui-shots/；隔离预览服务 http://127.0.0.1:8905（TEMP 数据目录）；用户确认预览后发 3.4.3。
+- **F161** 3.4.3 发布：版本同步 config.py=3.4.3、README/desktop(installer.nsi/version_info/csproj)/docker/package.json/package-lock 到 3.4.3，CHANGELOG 3.4.3、source/webui/README glisse 说明；commit fa27c5b0b2289a1fd48437a918b3ab5110cbf8bf 推送 main（0cec192..fa27c5b），annotated tag v3.4.3 对象 97f071fdb33ba10a4d122caecf23d8ae720920d1 → fa27c5b；CI run 51813117683（仓库卫生/windows-latest/ubuntu-latest 全 success）。Release https://github.com/wangmou1406/MoAnime/releases/tag/v3.4.3 标题「MoAnime 3.4.3 · glisse 液态玻璃全站重构」，附件 MoAnime-3.4.3-Setup.exe 132,964,532 B / SHA-256 AA41F22DAB90241E8C24AFF8E7262239D4E3420A9A82653F933DD77E12E47E1D（FileVersion 3.4.3）、MoAnime-3.4.3-Python.zip 5,085,528 B / SHA-256 295139FB376643C83CD687BBD0583C6C1E66566C69539F4091CC0BE976D6ABC9。Docker ghcr.io/wangmou1406/moanime:3.4.3 已推送：manifest list sha256:52aa40a07078a80ee8ad0ce7bf80bff57639b54ce68fc15370a0a3b19c64bef4，linux/amd64 digest sha256:1f19e5f79ee397a94af9111607eff844852e0aa047955bf1752e867584275b93；匿名 docker manifest inspect 成功；容器 healthy、/api/meta version=3.4.3、/api/client-state 200，测试容器已清理。端到端回归：selftest 43/0、test_server_state 18、test_resume 21、test_download_resume 16、test_updater_paths 22 全通过；typecheck/build/check_frontend 通过；8 页渲染与 1256/375 无溢出，截图在 .ui-shots/。
 
 
 ## Completed tasks / 已完成任务
