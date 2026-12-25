@@ -198,25 +198,25 @@ interface TabsProps {
 export function WorkspaceTabs({ page, tabs, onSelect, onClose, onCloseAll }: TabsProps) {
   return (
     <div className="workspace-tabs" role="navigation" aria-label="已打开的页面">
-      <GlassPanel className="workspace-tabs-strip glisse-chrome">
+      <div className="workspace-tabs-strip">
         {tabs.map((id) => {
           const active = page === id;
           const Icon = NAV_ICONS[id];
           return (
-            <div key={id} className={cn('workspace-tab', active && 'is-active')}>
+            <GlassPanel key={id} className={cn('workspace-tab', active && 'is-active')}>
               <GButton type="button" className="workspace-tab-main" aria-current={active ? 'page' : undefined} onClick={() => onSelect(id)}>
                 <Icon size={14} aria-hidden="true" /><span>{PAGE_META[id].label}</span>
               </GButton>
               {id !== 'overview' && (
-                <GButton type="button" className="workspace-tab-close" aria-label={'关闭 ' + PAGE_META[id].label + ' 标签'} onClick={() => onClose(id)}>
+                <GButton type="button" className="workspace-tab-close" aria-label={'关闭 ' + PAGE_META[id].label + ' 标签'} onClick={(event) => { event.stopPropagation(); onClose(id); }}>
                   <X size={12} />
                 </GButton>
               )}
-            </div>
+            </GlassPanel>
           );
         })}
         <GButton type="button" className="workspace-tabs-clear" onClick={onCloseAll} title="关闭全部已打开页面，回到概览">关闭全部</GButton>
-      </GlassPanel>
+      </div>
     </div>
   );
 }

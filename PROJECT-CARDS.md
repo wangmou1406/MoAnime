@@ -1,4 +1,4 @@
-<!-- deep-ptc:project-cards v1 next=R5,F166,Q1,T9 -->
+<!-- deep-ptc:project-cards v1 next=R5,F166,Q1,T10 -->
 # Project cards
 
 > Maintained by Deep PTC in DeepSeek Harness: edit in a Deep PTC conversation, view 特点卡片 / Project cards.
@@ -104,7 +104,7 @@
 
 
 ## Completed tasks / 已完成任务
-<!-- card id=tasks kind=tasks rev=8 updated=2026-12-25T16:30:32.336Z -->
+<!-- card id=tasks kind=tasks rev=9 updated=2026-12-25T16:56:38.645Z -->
 
 - **T1** [done] 视频播放器做到完整版：自绘控制条、快捷键、倍速、音量与播放进度记忆、断点续播、自动连播下一集、弹幕画面渲染、字幕（.sr — 完整视频/音频播放器、3.3.0 发布与 Docker 安装脚本已交付；CI 双平台通过，tag v3.3.0 已推送。 (12/13)
 - **T2** [done] 构建 3.3.0 的 Docker 镜像并推送到 ghcr.io/wangmou1406/moanime:3.3.0。 — 3.3.0 镜像已推送 ghcr 并通过容器健康检查；GitHub Release v3.3.0 已发布两个安装包附件。 (12/13)
@@ -114,3 +114,4 @@
 - **T6** [done] 添加每个种类媒体的选择路径功能：番剧 / 电影 / 电视剧 / 音乐 四类各有独立目录设置，并提供类似截图的目录选择弹窗 — 3.4.1 已实现并全套发布：四类媒体目录选择/排除文件夹/应用内更新/间距优化；CI 全绿，tag/Release/Setup.exe/便携 zip/Docker 均已验证。 (12/25)
 - **T7** [done] 将主题/界面个性化（主题家族、明暗、密度、强调色、配色、背景、自定义 CSS 等全部个性化项）保存到服务端，多端共享并实 — 3.4.2 已实现并全套发布：全部界面/播放/搜索状态服务端化（多端实时同步 + 旧 localStorage 自动迁移）、下载进度落库与断点续传；CI 全绿，tag/Release/Setup.exe/便携 zip/Docker 均已验证。 (12/25)
 - **T8** [done] 接入 glisse npm 依赖（React 19 实测兼容性），用 glisse 的组件与材质重做 WebUI 的「液 (12/26)
+- **T9** [done] 概览页留白优化（仅概览）：加大指标卡与面板的内边距、指标卡与面板之间/面板彼此间的 gap、面板标题与内容间距，让 12 (12/26)
