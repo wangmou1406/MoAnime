@@ -203,19 +203,19 @@ export function WorkspaceTabs({ page, tabs, onSelect, onClose, onCloseAll }: Tab
           const active = page === id;
           const Icon = NAV_ICONS[id];
           return (
-            <GlassPanel key={id} className={cn('workspace-tab', active && 'is-active')}>
-              <GButton type="button" className="workspace-tab-main" aria-current={active ? 'page' : undefined} onClick={() => onSelect(id)}>
+            <div key={id} className={cn('workspace-tab', active && 'is-active')}>
+              <button type="button" className="workspace-tab-main" aria-current={active ? 'page' : undefined} onClick={() => onSelect(id)}>
                 <Icon size={14} aria-hidden="true" /><span>{PAGE_META[id].label}</span>
-              </GButton>
+              </button>
               {id !== 'overview' && (
-                <GButton type="button" className="workspace-tab-close" aria-label={'关闭 ' + PAGE_META[id].label + ' 标签'} onClick={(event) => { event.stopPropagation(); onClose(id); }}>
+                <button type="button" className="workspace-tab-close" aria-label={'关闭 ' + PAGE_META[id].label + ' 标签'} onClick={() => onClose(id)}>
                   <X size={12} />
-                </GButton>
+                </button>
               )}
-            </GlassPanel>
+            </div>
           );
         })}
-        <GButton type="button" className="workspace-tabs-clear" onClick={onCloseAll} title="关闭全部已打开页面，回到概览">关闭全部</GButton>
+        <button type="button" className="workspace-tabs-clear" onClick={onCloseAll} title="关闭全部已打开页面，回到概览">关闭全部</button>
       </div>
     </div>
   );
