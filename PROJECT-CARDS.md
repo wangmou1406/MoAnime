@@ -1,4 +1,4 @@
-<!-- deep-ptc:project-cards v1 next=R5,F168,Q1,T11 -->
+<!-- deep-ptc:project-cards v1 next=R5,F168,Q1,T12 -->
 # Project cards
 
 > Maintained by Deep PTC in DeepSeek Harness: edit in a Deep PTC conversation, view 特点卡片 / Project cards.
@@ -106,7 +106,7 @@
 
 
 ## Completed tasks / 已完成任务
-<!-- card id=tasks kind=tasks rev=10 updated=2026-12-25T17:10:40.887Z -->
+<!-- card id=tasks kind=tasks rev=11 updated=2026-12-26T02:48:31.003Z -->
 
 - **T1** [done] 视频播放器做到完整版：自绘控制条、快捷键、倍速、音量与播放进度记忆、断点续播、自动连播下一集、弹幕画面渲染、字幕（.sr — 完整视频/音频播放器、3.3.0 发布与 Docker 安装脚本已交付；CI 双平台通过，tag v3.3.0 已推送。 (12/13)
 - **T2** [done] 构建 3.3.0 的 Docker 镜像并推送到 ghcr.io/wangmou1406/moanime:3.3.0。 — 3.3.0 镜像已推送 ghcr 并通过容器健康检查；GitHub Release v3.3.0 已发布两个安装包附件。 (12/13)
@@ -118,3 +118,4 @@
 - **T8** [done] 接入 glisse npm 依赖（React 19 实测兼容性），用 glisse 的组件与材质重做 WebUI 的「液 (12/26)
 - **T9** [done] 概览页留白优化（仅概览）：加大指标卡与面板的内边距、指标卡与面板之间/面板彼此间的 gap、面板标题与内容间距，让 12 (12/26)
 - **T10** [done] 统一工作区页签条视觉：页签条容器恢复为透明 strip（不再额外套一层 Glass）；每个页签用单个 glisse Gl (12/26)
+- **T11** [done] 把 WorkspaceTabs 恢复为 3.4.2 原始结构：页签条/页签容器改回普通 div，主按钮/关闭按钮/关闭全 (12/26)

@@ -453,3 +453,25 @@
     .mo-lyric-btn { margin-left: auto; }
   }
 }
+
+
+/* ============================================================================
+ * 概览页桌面端间距再加大一档（仅 ≥761px；≤760px 保持 3.4.4 移动端紧凑值）
+ * ========================================================================== */
+@layer legacy {
+  @media (min-width: 761px) {
+    .mo-quick-search { padding: 28px 30px; margin-bottom: 24px; }
+    .mo-quick-search-form { gap: 24px; }
+    .metric-grid { gap: 24px; }
+    .metric-card { min-height: 172px; padding: 26px 28px 22px; }
+    .metric-value { margin-top: 8px; }
+    .metric-foot { padding-top: 13px; }
+    .metric-foot + .metric-foot { padding-top: 5px; }
+    .mo-overview-grid { margin-top: 24px; gap: 24px; }
+    .mo-overview-side { gap: 24px; }
+    .mo-overview-card { padding: 26px 28px; }
+    .mo-overview-grid .panel-head { margin-bottom: 22px; }
+    .mo-overview-grid .mo-recent-row { padding: 13px 0; }
+    .mo-overview-grid .mo-shortcut { padding: 14px 16px; }
+  }
+}

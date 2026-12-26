@@ -9,6 +9,7 @@
 ### 新增
 
 * **概览页留白优化（仅概览）**：修复概览网格缺少上间距紧贴指标卡的问题；桌面下放大留白：`.mo-quick-search` padding 24px 26px、`.metric-grid` gap 20px、`.metric-card` min-height 164px / padding 22px 24px 18px、`.mo-overview-grid` margin-top/gap 20px、`.mo-overview-side` gap 20px、`.mo-overview-card` padding 22px 24px、概览 panel-head 下间距 18px；≤760px 移动端保留原紧凑值。
+* **概览页桌面端间距再加大一档**：仅 `@media (min-width: 761px)` 生效：`.mo-quick-search` padding 28px 30px / margin-bottom 24px、表单 gap 24px；`.metric-grid` gap 24px；`.metric-card` min-height 172px / padding 26px 28px 22px；`.metric-value` margin-top 8px、`.metric-foot` padding-top 13px（次行 5px）；`.mo-overview-grid` margin-top/gap 24px；`.mo-overview-side` gap 24px；`.mo-overview-card` padding 26px 28px；概览 panel-head margin-bottom 22px；recent-row padding 13px 0；shortcut padding 14px 16px。≤760px 移动端保持原值（quick 16/mb14、metric gap 10、metric-card 128/13 13 10、overview mt/gap 14、overview-card 16、panel-head 12）；1912/1262 计算样式与截图确认、375 overflow=0；页签保持 3.4.2 旧样式。
 * **歌词多来源预览与版本选择**：
   - 新增 `source/core/lyrics.py`：聚合网易云（同名歌曲不同版本 + 原文/翻译/罗马音）与 LRCLIB（同步歌词，缺失时回退纯文本）候选；按歌名/歌手/专辑/时长打分排序、跨来源相同文本去重；单个来源失败不影响另一个来源，返回各来源状态与可读错误；候选文本内存缓存（30 分钟）与搜索缓存（5 分钟），缓存失效后可按候选 id 重新取回。
   - 新增接口 `POST /api/music/lyrics/search`（按歌名/歌手/专辑/时长/歌曲 id 搜候选）与 `POST /api/music/lyrics/download`（把选中候选写入音乐目录内某首本地音频同名 .lrc；校验音乐目录范围/存在/音频扩展名，UTF-8 临时文件 + os.replace 原子写入，仅用户确认时覆盖已有歌词）。
