@@ -1,4 +1,4 @@
-<!-- deep-ptc:project-cards v1 next=R5,F167,Q1,T11 -->
+<!-- deep-ptc:project-cards v1 next=R5,F168,Q1,T11 -->
 # Project cards
 
 > Maintained by Deep PTC in DeepSeek Harness: edit in a Deep PTC conversation, view 特点卡片 / Project cards.
@@ -76,7 +76,7 @@
 
 
 ## Implemented features / 已实现功能
-<!-- card id=features kind=features rev=8 updated=2026-12-25T17:08:48.822Z -->
+<!-- card id=features kind=features rev=9 updated=2026-12-26T02:46:48.632Z -->
 
 - **F143** 视频播放器完整化（3.3.0）：新增 source/static/js/app/media.js（MoPlayer/MoDanmaku）与 player.css，两个播放器弹窗改自绘控制条；支持快捷键（空格/←→/JL/↑↓/M/F/P/N/C/D/<>）、0.5–2x 倍速、hls.js 清晰度、断点续播（localStorage，门槛按片长）、5 秒连播倒计时、弹幕画布（XML/ASS/JSON，滚动/顶/底、字号、透明度）、字幕 WebVTT（srt/ass/ssa 服务端转换）、画中画与全屏。保留 #preview-video/#player-mask 等 DOM 钩子。实测：本地 30s 片播放/拖动/字幕/弹幕 7815 像素/全屏 #local-player-shell/续播 12s/两集连播通过。
 - **F144** 音频播放器与本地媒体接口（3.3.0）：audio.js 的 MoAudio 提供常驻播放条（封面/进度/音量/上一首下一首/顺序·单曲·随机）、队列面板、本地音乐列表与 MediaSession；music.js 改为搜索→入队→播放。新增 core/media.py 与 web/routes/media.py：/api/media/stream（Range 206）、/subtitles、/subtitle（转 VTT）、/danmaku、/lyric、/cover、/api/music/library，路径限制在下载/音乐目录。实测：本地 mp3 播放与拖动、音量 0.35、队列高亮、看视频时自动暂停并隐藏。
@@ -102,6 +102,7 @@
 - **F164** 3.4.4 音乐页歌词预览选择前端：MusicPage 在线搜索结果与本地音乐每首歌加「歌词」按钮（本地无歌词「下载歌词」/已有「更换歌词」）；本地行拆成透明播放区 .mo-local-play + 歌词按钮（避免按钮嵌套）；新增 LyricPicker.tsx（glisse Modal，来源状态徽标、候选列表、歌词全文滚动预览、加载/空/失败状态、本地「使用此版本」写 .lrc 并刷新 has_lyric/按钮、在线「仅记住此版本」/「下载歌曲并使用此版本」）；修复 durText 毫秒时长显示（270738→4:31）。浏览器实测：真实接口网易云+LRCLIB 候选（2.25s，来源徽标与预览）；本地晴天选择网易云舟子版写入 .lrc、toast、歌词徽标/更换歌词；在线「晴天 (原唱 周杰伦)」仅记住后下载请求体带 lyric_candidate_id=netease:2668397359:lrc、任务 lyric_version=网易云 · 原文、完成 4.1MB；对已存在歌曲改选舟子版后任务「已存在，已更新歌词版本」且 .lrc 内容替换为舟子版时间轴；亮/暗与 375 弹窗无溢出。
 - **F165** 3.4.4 候选验证与提交：typecheck/build/check_frontend 通过（assets/index-oR090xUL.js 602,881 B、assets/index-Cx8oZpqI.css）；test_lyrics 47、selftest 43/0、test_server_state 18、test_resume 21、test_download_resume 16、test_updater_paths 22 全部通过；CHANGELOG 增加 [Unreleased]、source/webui/README 增加歌词章节、CI 增加 test_lyrics.py 步骤；commit 8a1bc85 推送 main；按任务卡约定未自动 bump 版本/发 Release/Docker（3.4.4 发版待用户要求）。
 - **F166** 工作区页签条风格统一（Unreleased）：WorkspaceTabs 页签条改回透明 div（不再 GlassPanel strip）；每个页签改用单个 GlassPanel（lg-glass glisse-panel workspace-tab）一整颗 glisse 胶囊，内部主按钮/关闭按钮透明 GButton 共用同一玻璃面；glisse.css 无层级覆盖：胶囊高度 32px/圆角 999、激活整颗 accent filled（--lg-fill/--accent）+ 文字与关闭按钮 var(--accent-contrast)（亮色白字、暗色深字 #061b2f）、未激活统一浅玻璃、hover 仅按钮内高亮、overview 单按钮圆角自适应、关闭全部同高 32px 玻璃按钮、≤760px 胶囊 28px 且隐藏关闭全部；移除旧 workspace-tab-main 蓝色规则避免旧蓝底/双胶囊叠加。浏览器亮/暗 7 页签与 375 实测：单颗胶囊、点击切换、关闭激活页签跳相邻页、关闭非激活页签不切页、关闭全部回概览、overview 无 X、aria-current/aria-label 正常、375 overflow=0（页签条内部横向滚动）；typecheck/build/check_frontend 通过（assets/index-C45aIO6O.js 602,888 B、assets/index-1QRSFuXu.css）；commit a8b53ac 推送 main；截图 .ui-shots/3.4.5-tabs-light-clip.png / tabs-dark-clip.png / tabs-375.png。
+- **F167** 页签条回退为 3.4.2 旧一体化样式（用户要求「回退」；取代 F166）：WorkspaceTabs 恢复 3.4.2 原生结构（.workspace-tabs > .workspace-tabs-strip 普通 div + .workspace-tab 普通 div，.workspace-tab-main/.workspace-tab-close/.workspace-tabs-clear 为原生 button，overview 无关闭，aria-current/aria-label 保留）；glisse.css 删除 a8b53ac 添加的 83 行页签覆盖块（.lg-glass.workspace-tab / .workspace-tab .lg-button.* 等）；旧 koi.css/motion.css 经 @layer legacy 生效：激活整颗旧蓝底 rgb(18,107,220) 白字、8px 圆角，主按钮/关闭按钮透明、关闭全部透明文字按钮；CHANGELOG [Unreleased] 页签条目改为恢复 3.4.2 样式说明；概览留白与歌词多来源预览/版本选择改动保留。验证：typecheck/build/check_frontend 通过（assets/index-D7I48z2L.js 602,892 B、assets/index-BJhRkDK1.css），selftest 43/0；浏览器亮/暗 7 页签与 375（页签 24px、关闭全部隐藏、strip 内部横向滚动、页面 overflow=0）截图与计算样式确认 0 个 .lg-button 页签按钮；点击切换、关闭激活页签跳相邻页、关闭非激活页签不切页、关闭全部回概览、aria 正常；概览 metric gap 20px/overview margin-top 20px 保持；commit 10a5727 推送 main（新增回退提交，保留历史，未强推；未 bump 版本/未发产物）。
 
 
 ## Completed tasks / 已完成任务
