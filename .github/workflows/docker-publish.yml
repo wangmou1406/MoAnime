@@ -20,7 +20,7 @@ jobs:
           username: wangmou1406
           password: ${{ secrets.GHCR_PAT }}
       - name: Build and push slim image
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: source
           file: docker/Dockerfile
