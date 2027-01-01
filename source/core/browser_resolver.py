@@ -75,7 +75,8 @@ BROWSER_CANDIDATES = [
 #     所以镜像把它装在 /opt/pwt 并用 AD_BUNDLED_DIR 指过去。
 BUNDLED_DIR = (os.environ.get("AD_BUNDLED_DIR") or "").strip() \
     or os.path.join(ROOT_DIR, "data", "_pwt")
-BROWSERS_DIR = os.path.join(BUNDLED_DIR, "browsers")
+BROWSERS_DIR = (os.environ.get("AD_BROWSERS_DIR") or "").strip() \
+    or os.path.join(BUNDLED_DIR, "browsers")
 
 
 def _bundled_browser() -> str:
@@ -101,9 +102,14 @@ def _bundled_browser() -> str:
         os.path.join("chrome-mac", "Chromium.app", "Contents", "MacOS", "Chromium"),
         os.path.join("chrome-mac", "Google Chrome for Testing.app",
                      "Contents", "MacOS", "Google Chrome for Testing"),
+        # Playwright Chromium Headless Shell（Docker 精简镜像安装 --only-shell）
+        os.path.join("chrome-headless-shell-linux64", "chrome-headless-shell"),
+        os.path.join("chrome-headless-shell-linux64", "headless_shell"),
+        os.path.join("chrome-linux", "headless_shell"),
+        os.path.join("chrome-linux64", "chrome-headless-shell"),
     )
     for name in names:
-        if not name.startswith("chromium-"):
+        if not (name.startswith("chromium-") or name.startswith("chromium_headless_shell-")):
             continue
         for rel in rels:
             path = os.path.join(BROWSERS_DIR, name, rel)

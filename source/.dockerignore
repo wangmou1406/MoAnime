@@ -24,3 +24,6 @@ data/_pwt/
 *.log
 .DS_Store
 Thumbs.db
+
+# 前端源码与 node_modules 不需要进镜像（运行时只用 source/static/spa 构建产物）
+webui/

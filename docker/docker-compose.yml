@@ -8,7 +8,7 @@
 #
 #  启动后浏览器打开 http://localhost:8848
 #
-#  镜像内已自带 ffmpeg 与 Chromium 内核，宿主机不需要装任何东西。
+#  镜像内已自带 ffmpeg、Node 与 playwright-core；Chrome Headless Shell 在容器首次启动时下载到 /data/_pwt/browsers（缓存在数据卷）。
 #
 #  ------------------------------------------------------------
 #  **下载路径可在本文件里改**（也可以写到同目录的 .env，见 .env.example）：
@@ -28,8 +28,7 @@ services:
       context: ../source
       dockerfile: ../docker/Dockerfile
       args:
-        # 国内网络拉 Chromium 慢的话，把下面这行取消注释（约 36 秒 vs 50 分钟）
-        # PLAYWRIGHT_DOWNLOAD_HOST: "https://cdn.npmmirror.com/binaries/playwright"
+        # 浏览器内核不在构建期下载；构建只需 Node + playwright-core
         NODE_VERSION: "22.11.0"
         PLAYWRIGHT_VERSION: "1.64.1"
     # 从源码构建时也会打成这个标签，和发布镜像同名，方便切换
@@ -62,6 +61,10 @@ services:
       AD_SEGMENT_THREADS: "${AD_SEGMENT_THREADS:-8}"     # 单任务分片并发
       AD_LOG_LEVEL: "${AD_LOG_LEVEL:-INFO}"
       AD_THEME: "${AD_THEME:-light}"
+      # 首次启动后台下载 Chrome Headless Shell 到 /data/_pwt/browsers（约 120MB，之后复用）
+      PLAYWRIGHT_DOWNLOAD_HOST: "${PLAYWRIGHT_DOWNLOAD_HOST:-https://cdn.npmmirror.com/binaries/playwright}"
+      # 设 0 可跳过自动下载（离线/自行准备浏览器内核）
+      AD_BROWSER_AUTO_DOWNLOAD: "${AD_BROWSER_AUTO_DOWNLOAD:-1}"
       # 需要走代理时打开（容器里访问宿主机用 host.docker.internal）
       # AD_PROXY: "http://host.docker.internal:7890"
 

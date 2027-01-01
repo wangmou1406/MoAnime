@@ -36,13 +36,17 @@ services:
       AD_SEGMENT_THREADS: "${AD_SEGMENT_THREADS:-8}"
       AD_LOG_LEVEL: "${AD_LOG_LEVEL:-INFO}"
       AD_THEME: "${AD_THEME:-light}"
+      # 首次启动后台下载 Chrome Headless Shell 到 /data/_pwt/browsers（约 120MB，之后复用）
+      PLAYWRIGHT_DOWNLOAD_HOST: "${PLAYWRIGHT_DOWNLOAD_HOST:-https://cdn.npmmirror.com/binaries/playwright}"
+      # 设 0 可跳过自动下载（离线/自行准备浏览器内核）
+      AD_BROWSER_AUTO_DOWNLOAD: "${AD_BROWSER_AUTO_DOWNLOAD:-1}"
       # 需要代理时打开（容器访问宿主机用 host.docker.internal）
       # AD_PROXY: "http://host.docker.internal:7890"
 
     extra_hosts:
       - "host.docker.internal:host-gateway"
 
-    # Chromium 在容器里需要足够的 /dev/shm
+    # Chrome Headless Shell 在容器里需要足够的 /dev/shm
     shm_size: "1gb"
 
     healthcheck:
