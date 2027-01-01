@@ -74,7 +74,7 @@ docker build -f docker/Dockerfile \
 ### 镜像体积与组成
 
 - 旧完整镜像（3.4.3 之前）：未压缩约 2875 MB（Docker 显示 3.01 GB），GHCR 压缩约 761.8 MB。
-- 当前精简镜像：未压缩 **1593.8 MB**（Docker 显示 1.67 GB，约 -44.6%）；GHCR 压缩体积见发布说明。
+- 当前精简镜像：未压缩 **1593.8 MB**（Docker 显示 1.67 GB，约 -44.6%）；GHCR 压缩层合计 **423.1 MB**（旧 761.8 MB，约 -44.5%）。当前 GHCR `3.4.3` / `latest` 的 manifest list digest 为 `sha256:3b342aa9…`，linux/amd64 digest 为 `sha256:d4014c7d…`。
 - 镜像不再包含：完整 Chromium（改首次启动下载 Chrome Headless Shell）、`webui/node_modules`（122.6MB）、opencv-python 的 GUI/GL 库、多余 Noto CJK 字体、Node 的 npm/include/lib。
 - 仍保留：ffmpeg、Node + playwright-core、Chrome Headless Shell 运行库（含 libgbm1 带入的 mesa/LLVM）、OCR（opencv-python-headless + onnxruntime + rapidocr 模型）——OCR 与浏览器取流、转封装功能不变。
 
